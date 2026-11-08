@@ -55,6 +55,56 @@ export async function signOut(): Promise<void> {
   clearActivity();
 }
 
+const SESSION_LOAD_TIMEOUT_MS = 4000;
+
+/** Reads the session Supabase persisted in localStorage without any network call. */
+function readStoredSession(): Session | null {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && /^sb-.+-auth-token$/.test(key)) {
+        const parsed = JSON.parse(localStorage.getItem(key) ?? 'null');
+        if (parsed && parsed.access_token && parsed.refresh_token && parsed.user) {
+          return parsed as Session;
+        }
+      }
+    }
+  } catch {
+    // ignore corrupt storage
+  }
+  return null;
+}
+
+/**
+ * getSession() may try to refresh an expired access token over the network.
+ * With no signal that fails (or hangs), which would wrongly show the sign-in
+ * screen. In that case fall back to the locally stored session so the app
+ * (and the locally stored shopping list) still opens. Data requests are still
+ * protected server-side by RLS.
+ */
+async function loadSessionResilient(): Promise<Session | null> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return readStoredSession();
+  }
+  try {
+    const result = await Promise.race([
+      supabase.auth.getSession(),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), SESSION_LOAD_TIMEOUT_MS)),
+    ]);
+    if (result === null) {
+      return readStoredSession(); // timed out: weak connection
+    }
+    if (result.data.session) return result.data.session;
+    const err = result.error as { name?: string; status?: number } | null;
+    if (err && (err.name === 'AuthRetryableFetchError' || !err.status)) {
+      return readStoredSession();
+    }
+    return null;
+  } catch {
+    return readStoredSession();
+  }
+}
+
 /**
  * Requirement 18.1-18.2, 18.5: returns the current session only if one
  * exists AND it has not been idle for 30+ days. If idle-expired, the
@@ -62,8 +112,7 @@ export async function signOut(): Promise<void> {
  * session that appears logged in.
  */
 export async function getActiveSession(): Promise<Session | null> {
-  const { data } = await supabase.auth.getSession();
-  const session = data.session;
+  const session = await loadSessionResilient();
   if (!session) {
     return null;
   }

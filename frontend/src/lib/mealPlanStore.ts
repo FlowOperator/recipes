@@ -16,6 +16,22 @@ export interface DayPlan {
 
 const STORAGE_KEY = 'recipe-site:meal-plan';
 
+export const MEAL_SLOTS: MealPlanEntry['meal'][] = ['breakfast', 'lunch', 'dinner', 'snack'];
+export const MEAL_LABELS: Record<MealPlanEntry['meal'], string> = {
+  breakfast: 'Breakfast',
+  lunch: 'Lunch',
+  dinner: 'Dinner',
+  snack: 'Snack',
+};
+
+/** YYYY-MM-DD in the user's local timezone (toISOString would use UTC and can be a day off). */
+export function localDateStr(d: Date = new Date()): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 export function getMealPlan(): DayPlan[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);

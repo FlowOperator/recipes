@@ -106,13 +106,58 @@ export async function getAllTags(): Promise<string[]> {
  * newest-first for any records without an explicit order.
  */
 export async function listRecipes(): Promise<RecipeRecord[]> {
-  const { data, error } = await supabase
-    .from('recipes')
-    .select('*')
-    .order('sort_order', { ascending: true, nullsFirst: false })
-    .order('created_at', { ascending: false });
-  if (error) return [];
-  return (data ?? []) as RecipeRecord[];
+  const cached = readRecipeCache();
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return cached;
+
+  try {
+    const query = supabase
+      .from('recipes')
+      .select('*')
+      .order('sort_order', { ascending: true, nullsFirst: false })
+      .order('created_at', { ascending: false })
+      .then((r) => r);
+    // On a weak connection, don't leave the UI hanging if we have a local copy.
+    const result = await (cached.length > 0
+      ? Promise.race([
+          query,
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 6000)),
+        ])
+      : query);
+    if (result === null || result.error) return cached;
+    const recipes = (result.data ?? []) as RecipeRecord[];
+    writeRecipeCache(recipes);
+    return recipes;
+  } catch {
+    return cached;
+  }
+}
+
+const RECIPE_CACHE_KEY = 'recipe-site:recipes-cache';
+
+function readRecipeCache(): RecipeRecord[] {
+  try {
+    const raw = localStorage.getItem(RECIPE_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as RecipeRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeRecipeCache(recipes: RecipeRecord[]): void {
+  try {
+    localStorage.setItem(RECIPE_CACHE_KEY, JSON.stringify(recipes));
+  } catch {
+    // storage full: skip caching
+  }
+}
+
+function patchRecipeCache(id: string, fields: Partial<RecipeRecord>): void {
+  const cache = readRecipeCache();
+  const rec = cache.find((r) => r.id === id);
+  if (rec) {
+    Object.assign(rec, fields);
+    writeRecipeCache(cache);
+  }
 }
 
 /**
@@ -121,6 +166,7 @@ export async function listRecipes(): Promise<RecipeRecord[]> {
 export async function setFavorite(id: string, isFavorite: boolean): Promise<{ ok: boolean; error?: string }> {
   const { error } = await supabase.from('recipes').update({ is_favorite: isFavorite }).eq('id', id);
   if (error) return { ok: false, error: error.message };
+  patchRecipeCache(id, { is_favorite: isFavorite });
   return { ok: true };
 }
 
@@ -129,6 +175,7 @@ export async function setFavorite(id: string, isFavorite: boolean): Promise<{ ok
  * in the desired display order; each is assigned an incrementing sort_order.
  */
 export async function persistRecipeOrder(orderedIds: string[]): Promise<void> {
+  orderedIds.forEach((id, index) => patchRecipeCache(id, { sort_order: index + 1 }));
   await Promise.all(
     orderedIds.map((id, index) =>
       supabase.from('recipes').update({ sort_order: index + 1 }).eq('id', id)
@@ -140,9 +187,15 @@ export async function persistRecipeOrder(orderedIds: string[]): Promise<void> {
  * Fetches a single recipe by ID (Requirement 5.1).
  */
 export async function getRecipe(id: string): Promise<RecipeRecord | null> {
-  const { data, error } = await supabase.from('recipes').select('*').eq('id', id).single();
-  if (error) return null;
-  return data as RecipeRecord;
+  const cachedRecipe = readRecipeCache().find((r) => r.id === id) ?? null;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return cachedRecipe;
+  try {
+    const { data, error } = await supabase.from('recipes').select('*').eq('id', id).single();
+    if (error) return cachedRecipe;
+    return data as RecipeRecord;
+  } catch {
+    return cachedRecipe;
+  }
 }
 
 /**
@@ -151,6 +204,7 @@ export async function getRecipe(id: string): Promise<RecipeRecord | null> {
 export async function updateRecipe(id: string, fields: Partial<Omit<RecipeRecord, 'id' | 'created_at' | 'updated_at'>>): Promise<{ ok: boolean; error?: string }> {
   const { error } = await supabase.from('recipes').update(fields).eq('id', id);
   if (error) return { ok: false, error: error.message };
+  patchRecipeCache(id, fields as Partial<RecipeRecord>);
   return { ok: true };
 }
 

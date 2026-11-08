@@ -1,4 +1,5 @@
-import { getMealPlan, addToMealPlan, removeFromMealPlan, type MealPlanEntry } from '../lib/mealPlanStore';
+import { getMealPlan, addToMealPlan, removeFromMealPlan, localDateStr, type MealPlanEntry } from '../lib/mealPlanStore';
+import { addIngredientsToShoppingList } from '../lib/shoppingListStore';
 import { listRecipes, type RecipeRecord } from '../lib/recipeStore';
 import { getPhotoUrl, getPlaceholderEmoji } from '../lib/photoStorage';
 
@@ -32,7 +33,7 @@ export async function renderPlannerView(container: HTMLElement, callbacks: Plann
     for (let i = 0; i < 7; i++) {
       const d = new Date(today);
       d.setDate(today.getDate() + i);
-      dates.push(d.toISOString().split('T')[0]);
+      dates.push(localDateStr(d));
     }
     return dates;
   }
@@ -65,6 +66,7 @@ export async function renderPlannerView(container: HTMLElement, callbacks: Plann
       <div class="planner-head">
         <h2>Meal Planner</h2>
         <p class="planner-subtitle">Your week at a glance</p>
+        <button id="planner-shop" type="button" class="btn-primary planner-shop-btn">🛒 Add planned meals to shopping list</button>
       </div>
       <div class="planner-week">`;
 
@@ -135,6 +137,112 @@ export async function renderPlannerView(container: HTMLElement, callbacks: Plann
 
     container.innerHTML = html;
     attachListeners();
+  }
+
+  /**
+   * Review screen: every ingredient from every planned meal this week, grouped
+   * by day and meal. All ticked by default; untick what you already have.
+   */
+  function renderShopReview() {
+    const plan = getMealPlan();
+    const week = getWeekDates();
+
+    interface Group { title: string; recipe: RecipeRecord; dayKey: string }
+    const groups: Group[] = [];
+    for (const date of week) {
+      const entries = plan.find(d => d.date === date)?.entries ?? [];
+      const { label, sub } = formatDay(date);
+      for (const e of entries) {
+        const recipe = recipeById.get(e.recipeId);
+        if (!recipe || recipe.ingredients.length === 0) continue;
+        groups.push({ title: `${label} ${sub} · ${MEAL_LABELS[e.meal]}`, recipe, dayKey: date });
+      }
+    }
+
+    if (groups.length === 0) {
+      container.innerHTML = `
+        <section class="sl-picker">
+          <div class="sl-picker-header">
+            <button id="ps-close" type="button">✕</button>
+            <h2>Add to shopping list</h2>
+          </div>
+          <p class="sl-pick-subtitle">Nothing planned yet this week. Add some meals first.</p>
+        </section>`;
+      container.querySelector<HTMLButtonElement>('#ps-close')!.addEventListener('click', render);
+      return;
+    }
+
+    let html = `
+      <section class="sl-picker">
+        <div class="sl-picker-header">
+          <button id="ps-close" type="button">✕</button>
+          <h2>Add planned meals</h2>
+        </div>
+        <p class="sl-pick-subtitle" id="ps-count"></p>`;
+
+    groups.forEach((g, gi) => {
+      html += `<div class="ps-group" data-g="${gi}">
+        <label class="ps-group-head">
+          <input type="checkbox" class="ps-group-toggle" checked />
+          <span><strong>${escapeHtml(g.recipe.name)}</strong><small>${escapeHtml(g.title)}</small></span>
+        </label>
+        <div class="sl-pick-list">`;
+      g.recipe.ingredients.forEach((ing, ii) => {
+        const text = [ing.quantity != null ? String(ing.quantity) : '', ing.unit ?? '', ing.name]
+          .filter(Boolean).join(' ');
+        html += `<label class="sl-pick-item">
+          <input type="checkbox" class="ps-item" data-g="${gi}" data-i="${ii}" checked />
+          <span>${escapeHtml(text)}</span>
+        </label>`;
+      });
+      html += `</div></div>`;
+    });
+
+    html += `
+        <div class="sl-pick-actions">
+          <button id="ps-cancel" type="button" class="btn-secondary">Back</button>
+          <button id="ps-add" type="button" class="btn-primary">Add selected items</button>
+        </div>
+      </section>`;
+    container.innerHTML = html;
+
+    const items = () => [...container.querySelectorAll<HTMLInputElement>('.ps-item')];
+    const countEl = container.querySelector<HTMLElement>('#ps-count')!;
+    const addBtn = container.querySelector<HTMLButtonElement>('#ps-add')!;
+    const updateCount = () => {
+      const n = items().filter(cb => cb.checked).length;
+      countEl.textContent = `${n} of ${items().length} ingredients selected`;
+      addBtn.disabled = n === 0;
+    };
+    updateCount();
+
+    items().forEach(cb => cb.addEventListener('change', updateCount));
+    container.querySelectorAll<HTMLInputElement>('.ps-group-toggle').forEach(toggle => {
+      toggle.addEventListener('change', () => {
+        const gi = toggle.closest<HTMLElement>('.ps-group')!.dataset.g!;
+        container.querySelectorAll<HTMLInputElement>(`.ps-item[data-g="${gi}"]`)
+          .forEach(cb => { cb.checked = toggle.checked; });
+        updateCount();
+      });
+    });
+
+    container.querySelector<HTMLButtonElement>('#ps-close')!.addEventListener('click', render);
+    container.querySelector<HTMLButtonElement>('#ps-cancel')!.addEventListener('click', render);
+    addBtn.addEventListener('click', () => {
+      groups.forEach((g, gi) => {
+        const picked = items()
+          .filter(cb => cb.checked && cb.dataset.g === String(gi))
+          .map(cb => g.recipe.ingredients[Number(cb.dataset.i)]);
+        if (picked.length > 0) addIngredientsToShoppingList(picked, g.recipe.name);
+      });
+      render();
+      const note = document.createElement('p');
+      note.className = 'planner-toast';
+      note.setAttribute('role', 'status');
+      note.textContent = 'Added to your shopping list ✓';
+      container.prepend(note);
+      setTimeout(() => note.remove(), 2500);
+    });
   }
 
   function attachListeners() {
@@ -218,6 +326,8 @@ export async function renderPlannerView(container: HTMLElement, callbacks: Plann
         }
       });
     });
+
+    container.querySelector<HTMLButtonElement>('#planner-shop')!.addEventListener('click', renderShopReview);
 
     container.querySelector<HTMLButtonElement>('#planner-picker-close')!.addEventListener('click', () => {
       picker.classList.add('hidden');

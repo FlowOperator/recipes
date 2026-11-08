@@ -7,7 +7,7 @@ import { renderShoppingListView } from './shoppingListView';
 import { renderPlannerView } from './plannerView';
 import { listRecipes, getRecipe, type RecipeRecord } from '../lib/recipeStore';
 import { deleteRecipe, setFavorite, persistRecipeOrder } from '../lib/recipeStore';
-import { addToMealPlan } from '../lib/mealPlanStore';
+import { openPlanDialog, openRecipeMenu, type MoveDirection } from './recipeActions';
 import { getPhotoUrl, getPlaceholderEmoji } from '../lib/photoStorage';
 import { getPexelsImageUrl } from '../lib/pexelsImages';
 import { filterByCategories } from '../lib/recipeFilters';
@@ -31,6 +31,7 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
           </button>
         </div>
       </header>
+      <div id="offline-banner" class="offline-banner hidden" role="status">You're offline. Your shopping list and saved recipes are still available.</div>
       <main id="app-main"></main>
       <nav class="bottom-nav">
         <button id="nav-browse" type="button" class="nav-active">
@@ -76,7 +77,14 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
 
   function setActiveNav(activeId: string) {
     navButtons.forEach((btn) => btn.classList.toggle('nav-active', btn.id === activeId));
+    // Ease the new view in once per navigation (not on every in-view re-render).
+    main.classList.remove('view-enter');
+    void main.offsetWidth;
+    main.classList.add('view-enter');
   }
+  main.addEventListener('animationend', (e) => {
+    if ((e.target as HTMLElement).parentElement === main) main.classList.remove('view-enter');
+  });
 
   function showRecipeForm(prefill: ExtractedRecipeFields | null, sourceLink: string | null) {
     renderRecipeForm(main, prefill, sourceLink, {
@@ -225,7 +233,7 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
 
   async function showBrowse() {
     setActiveNav('nav-browse');
-    main.innerHTML = '<p>Loading recipes...</p>';
+    main.innerHTML = `<div class="skeleton-list" aria-busy="true" aria-label="Loading recipes">${'<div class="skeleton-card"></div>'.repeat(4)}</div>`;
     const recipes = await listRecipes();
 
     if (recipes.length === 0) {
@@ -380,18 +388,206 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
         let currentX = 0;
         let swiping = false;
         let didSwipe = false;
+        let startY = 0;
+        let longPressTimer: number | undefined;
+        let longPressed = false; // suppresses the click that follows a hold/drag
+        let holdReady = false; // finger held long enough: drag or release-for-menu
+        let dragging = false;
+        let touching = false;
+        let lastTouchAt = 0;
+        let lastClientY = 0;
+        let startScrollY = 0;
+        let scrollRaf = 0;
+
+        const cancelLongPress = () => {
+          if (longPressTimer !== undefined) {
+            window.clearTimeout(longPressTimer);
+            longPressTimer = undefined;
+          }
+        };
+
+        // --- iOS-style live reorder ---
+        // Neighbours slide out of the way while the card floats under the finger,
+        // then the card settles into the gap with a short ease-out.
+        let items: HTMLElement[] = [];
+        let rects: Array<{ top: number; bottom: number }> = [];
+        let origIndex = 0;
+        let slot = 0;
+        let cardHeight = 0;
+        let shift = 0;
+        let finishing = false;
+        const EASE = 'cubic-bezier(0.2, 0.9, 0.3, 1)';
+
+        const listEl = () => main.querySelector<HTMLElement>('#recipe-list');
+
+        const resetHold = () => {
+          cancelLongPress();
+          holdReady = false;
+          dragging = false;
+          cancelAnimationFrame(scrollRaf);
+          wrapper.classList.remove('dragging', 'hold-ready');
+          wrapper.style.transform = '';
+          wrapper.style.transition = '';
+          wrapper.style.zIndex = '';
+          items.forEach(i => { i.style.transform = ''; i.style.transition = ''; });
+          listEl()?.classList.remove('reordering');
+          items = [];
+        };
+
+        const beginDrag = () => {
+          const list = listEl();
+          if (!list) return false;
+          items = [...list.querySelectorAll<HTMLElement>('.swipe-container')];
+          origIndex = items.indexOf(wrapper);
+          if (origIndex === -1) return false;
+          rects = items.map(i => {
+            const r = i.getBoundingClientRect();
+            return { top: r.top + window.scrollY, bottom: r.bottom + window.scrollY };
+          });
+          cardHeight = rects[origIndex].bottom - rects[origIndex].top;
+          let gap = 0;
+          if (origIndex < items.length - 1) gap = rects[origIndex + 1].top - rects[origIndex].bottom;
+          else if (origIndex > 0) gap = rects[origIndex].top - rects[origIndex - 1].bottom;
+          shift = cardHeight + gap;
+          slot = origIndex;
+          startScrollY = window.scrollY;
+          list.classList.add('reordering');
+          wrapper.classList.add('dragging');
+          wrapper.style.zIndex = '50';
+          return true;
+        };
+
+        const updateDrag = () => {
+          const dy = lastClientY - startY + (window.scrollY - startScrollY);
+          wrapper.style.transform = `translateY(${dy}px) scale(1.03)`;
+
+          // New slot = how many of the other cards sit above the dragged card's centre.
+          const centre = rects[origIndex].top + dy + cardHeight / 2;
+          let newSlot = 0;
+          items.forEach((_, j) => {
+            if (j !== origIndex && (rects[j].top + rects[j].bottom) / 2 < centre) newSlot++;
+          });
+          if (newSlot !== slot) {
+            slot = newSlot;
+            navigator.vibrate?.(6);
+          }
+          items.forEach((it, j) => {
+            if (j === origIndex) return;
+            let ty = 0;
+            if (j > origIndex && j <= slot) ty = -shift;
+            else if (j < origIndex && j >= slot) ty = shift;
+            it.style.transform = ty ? `translateY(${ty}px)` : '';
+          });
+        };
+
+        // Scroll the page while the dragged card is held near the top/bottom edge.
+        const autoScroll = () => {
+          if (!dragging) return;
+          const edge = 130;
+          if (lastClientY < edge) window.scrollBy(0, -10);
+          else if (lastClientY > window.innerHeight - edge) window.scrollBy(0, 10);
+          updateDrag();
+          scrollRaf = requestAnimationFrame(autoScroll);
+        };
+
+        const finishDrag = async () => {
+          if (finishing) return;
+          finishing = true;
+          dragging = false;
+          cancelAnimationFrame(scrollRaf);
+
+          // Where the card should come to rest, relative to where it started.
+          const restTop = slot > origIndex
+            ? rects[slot].bottom - cardHeight
+            : slot < origIndex ? rects[slot].top : rects[origIndex].top;
+          const dy = restTop - rects[origIndex].top;
+          wrapper.style.transition = `transform 0.28s ${EASE}`;
+          wrapper.style.transform = `translateY(${dy}px) scale(1)`;
+          await new Promise(r => setTimeout(r, 290));
+
+          const id = card.dataset.id;
+          const targetId = items[slot]?.querySelector<HTMLElement>('.recipe-card')?.dataset.id;
+          const moved = slot !== origIndex;
+          const before = slot < origIndex;
+          // Clear the temporary transforms and re-render in the same tick so
+          // there is no flash between the animation and the real list order.
+          items.forEach(i => { i.style.transition = 'none'; });
+          wrapper.style.transition = 'none';
+          resetHold();
+          finishing = false;
+          if (moved && id && targetId) await moveRecipeTo(id, targetId, before);
+        };
+
+        const openMenu = () => {
+          cancelLongPress();
+          const id = card.dataset.id;
+          const rec = recipes.find(r => r.id === id);
+          if (!rec) return;
+          longPressed = true;
+          swiping = false;
+          card.style.transition = '';
+          card.style.transform = '';
+          openRecipeMenu(rec, {
+            onEdited: (updated) => {
+              Object.assign(rec, updated);
+              applyFilters();
+            },
+            onMove: (dir) => { void moveRecipe(rec.id, dir); },
+          });
+        };
+
+        // Always block the browser's own long-press menu. On touch devices the
+        // hold gesture below handles things; right-click (mouse) opens our menu.
+        card.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          if (touching || Date.now() - lastTouchAt < 800) return;
+          openMenu();
+          longPressed = false;
+        });
 
         card.addEventListener('touchstart', (e) => {
           startX = e.touches[0].clientX;
+          startY = e.touches[0].clientY;
+          lastClientY = startY;
           currentX = startX;
           swiping = true;
           didSwipe = false;
+          longPressed = false;
+          touching = true;
+          lastTouchAt = Date.now();
           card.style.transition = 'none';
+          resetHold();
+          // Hold still for a moment: card lifts. Then drag = reorder, release = menu.
+          longPressTimer = window.setTimeout(() => {
+            longPressTimer = undefined;
+            holdReady = true;
+            navigator.vibrate?.(30);
+            wrapper.classList.add('hold-ready');
+          }, 400);
         }, { passive: true });
 
         card.addEventListener('touchmove', (e) => {
           if (!swiping) return;
-          currentX = e.touches[0].clientX;
+          const t = e.touches[0];
+
+          if (holdReady) {
+            e.preventDefault(); // stop page scroll while holding/dragging
+            lastClientY = t.clientY;
+            if (!dragging && (Math.abs(t.clientX - startX) > 6 || Math.abs(t.clientY - startY) > 6)) {
+              longPressed = true;
+              if (beginDrag()) {
+                dragging = true;
+                scrollRaf = requestAnimationFrame(autoScroll);
+              }
+            }
+            if (dragging) updateDrag();
+            return;
+          }
+
+          if (Math.abs(t.clientX - startX) > 10 || Math.abs(t.clientY - startY) > 10) {
+            cancelLongPress();
+          }
+          currentX = t.clientX;
           const dx = currentX - startX;
           if (Math.abs(dx) > 15) {
             didSwipe = true;
@@ -401,9 +597,33 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
             leftAction.style.opacity = dx < -30 ? '1' : '0';
             rightAction.style.opacity = dx > 30 ? '1' : '0';
           }
+        }, { passive: false });
+
+        card.addEventListener('touchcancel', () => {
+          touching = false;
+          lastTouchAt = Date.now();
+          swiping = false;
+          resetHold();
+          card.style.transition = '';
+          card.style.transform = '';
         }, { passive: true });
 
         card.addEventListener('touchend', async () => {
+          touching = false;
+          lastTouchAt = Date.now();
+          if (dragging) {
+            swiping = false;
+            await finishDrag();
+            return;
+          }
+          if (holdReady) {
+            // Held without dragging: show the action menu.
+            swiping = false;
+            resetHold();
+            openMenu();
+            return;
+          }
+          cancelLongPress();
           if (!swiping) return;
           swiping = false;
           const dx = currentX - startX;
@@ -431,14 +651,15 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
             card.style.opacity = '0';
             const id = card.dataset.id;
             const name = card.querySelector<HTMLElement>('.card-body h3')?.textContent ?? '';
+            // Snap back, then ask which day and meal to plan it for.
+            card.style.transform = '';
+            card.style.opacity = '';
+            rightAction.style.opacity = '0';
             if (id) {
-              const today = new Date().toISOString().split('T')[0];
-              addToMealPlan(today, { recipeId: id, recipeName: name, meal: 'dinner' });
-              card.style.transform = '';
-              card.style.opacity = '';
-              rightAction.style.opacity = '0';
-              card.classList.add('swipe-added');
-              setTimeout(() => card.classList.remove('swipe-added'), 1000);
+              openPlanDialog(id, name, () => {
+                card.classList.add('swipe-added');
+                setTimeout(() => card.classList.remove('swipe-added'), 1000);
+              });
             }
           } else {
             card.style.transform = '';
@@ -449,8 +670,9 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
         });
 
         card.addEventListener('click', async (e) => {
-          // Suppress click if a swipe just happened
-          if (didSwipe) {
+          // Suppress click if a swipe or long-press just happened
+          if (didSwipe || longPressed) {
+            longPressed = false;
             e.preventDefault();
             e.stopPropagation();
             return;
@@ -512,6 +734,38 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
           placeholder.replaceWith(img);
         }
       });
+    }
+
+    // Move a recipe relative to the currently visible list, then persist the
+    // order across the full library.
+    async function moveRecipe(id: string, dir: MoveDirection) {
+      const visible = filteredRecipes.map(r => r.id);
+      const vi = visible.indexOf(id);
+      if (vi === -1) return;
+      let targetId: string | undefined;
+      let before = true;
+      if (dir === 'top') targetId = visible[0];
+      else if (dir === 'bottom') { targetId = visible[visible.length - 1]; before = false; }
+      else if (dir === 'up') targetId = visible[vi - 1];
+      else { targetId = visible[vi + 1]; before = false; }
+      if (!targetId) return;
+      await moveRecipeTo(id, targetId, before);
+    }
+
+    // Place a recipe immediately before/after another, re-render and persist.
+    async function moveRecipeTo(id: string, targetId: string, before: boolean) {
+      if (targetId === id) return;
+      const moving = recipes.find(r => r.id === id);
+      if (!moving) return;
+      const previous = recipes.map(r => r.id);
+      const rest = recipes.filter(r => r.id !== id);
+      const ti = rest.findIndex(r => r.id === targetId);
+      if (ti === -1) return;
+      rest.splice(before ? ti : ti + 1, 0, moving);
+      if (rest.every((r, i) => r.id === previous[i])) return; // dropped where it was
+      recipes.splice(0, recipes.length, ...rest);
+      applyFilters();
+      await persistRecipeOrder(recipes.map(r => r.id));
     }
 
     // === Drag-to-reorder ===
@@ -593,8 +847,21 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
   container.querySelector<HTMLButtonElement>('#nav-planner')!.addEventListener('click', showPlannerView);
   container.querySelector<HTMLButtonElement>('#nav-settings')!.addEventListener('click', showSettingsView);
 
-  // Default view
-  showBrowse();
+  // Offline indicator
+  const banner = container.querySelector<HTMLElement>('#offline-banner')!;
+  const syncOnline = () => banner.classList.toggle('hidden', navigator.onLine);
+  window.addEventListener('online', syncOnline);
+  window.addEventListener('offline', syncOnline);
+  syncOnline();
+
+  // Default view. With no connection, open straight to the shopping list
+  // (stored on-device) since that's what you need in a shop with no signal.
+  if (!navigator.onLine) {
+    setActiveNav('nav-shop');
+    renderShoppingListView(main);
+  } else {
+    showBrowse();
+  }
 }
 
 function setupPullToRefresh(container: HTMLElement, onRefresh: () => void) {
