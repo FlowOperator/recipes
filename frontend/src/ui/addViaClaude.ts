@@ -18,7 +18,7 @@ export function renderAddViaClaude(container: HTMLElement, callbacks: AddViaClau
       </details>
       <form id="claude-form" novalidate>
         <label for="claude-json">Paste Claude's JSON response here</label>
-        <textarea id="claude-json" name="json" rows="10" placeholder='{"name": "...", "ingredients": [...], ...}'></textarea>
+        <textarea id="claude-json" name="json" rows="10" autocomplete="off" spellcheck="false" placeholder='{"name": "...", "ingredients": [...], ...}'></textarea>
         <button type="submit">Import recipe</button>
         <p id="claude-error" class="signin-error" role="alert" aria-live="polite"></p>
       </form>

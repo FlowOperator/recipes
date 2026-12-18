@@ -4,7 +4,7 @@ import { getPhotoUrl, uploadRecipePhoto } from '../lib/photoStorage';
 import { getPexelsImageUrl } from '../lib/pexelsImages';
 import { renderAddToShoppingList } from './addToShoppingList';
 import { scaleIngredients, formatQuantity } from '../lib/ingredientScaling';
-import { showUndoToast } from './undoToast';
+import { showNotice, showUndoToast } from './undoToast';
 
 export interface RecipeDetailCallbacks {
   onBack: () => void;
@@ -19,8 +19,8 @@ export function renderRecipeDetail(container: HTMLElement, recipe: RecipeRecord,
 
   // Build photo HTML
   const photoHtml = photoUrl
-    ? `<div class="rd-hero"><img src="${photoUrl}" alt="${esc(recipe.name)}" class="rd-hero-img" /></div>`
-    : `<div class="rd-hero rd-hero-placeholder" id="detail-photo-placeholder">🍽️</div>`;
+    ? `<div class="rd-hero"><img src="${photoUrl}" alt="" width="480" height="240" class="rd-hero-img" /></div>`
+    : `<div class="rd-hero rd-hero-placeholder" id="detail-photo-placeholder" aria-hidden="true">🍽️</div>`;
 
   // Pexels fallback
   if (!photoUrl) {
@@ -28,7 +28,7 @@ export function renderRecipeDetail(container: HTMLElement, recipe: RecipeRecord,
       if (url) {
         const placeholder = container.querySelector('#detail-photo-placeholder');
         if (placeholder) {
-          placeholder.innerHTML = `<img src="${url}" alt="${esc(recipe.name)}" class="rd-hero-img" />`;
+          placeholder.innerHTML = `<img src="${url}" alt="" width="480" height="240" class="rd-hero-img" />`;
           placeholder.classList.remove('rd-hero-placeholder');
         }
       }
@@ -42,16 +42,16 @@ export function renderRecipeDetail(container: HTMLElement, recipe: RecipeRecord,
     <section class="rd">
       ${photoHtml}
       <div class="rd-photo-actions">
-        <label class="rd-upload-btn" for="photo-upload-input">📷</label>
-        <input id="photo-upload-input" type="file" accept="image/jpeg,image/png,image/webp" class="hidden-file-input" />
+        <label class="rd-upload-btn" for="photo-upload-input" aria-label="Upload photo"><span aria-hidden="true">📷</span></label>
+        <input id="photo-upload-input" name="photo" type="file" accept="image/jpeg,image/png,image/webp" class="hidden-file-input" />
       </div>
 
       <div class="rd-content">
         <button id="detail-back" type="button" class="rd-back-btn">← Back</button>
 
         <div class="rd-title-row">
-          <h1 class="rd-title">${esc(recipe.name)}</h1>
-          <button id="detail-fav" type="button" class="rd-fav ${recipe.is_favorite ? 'active' : ''}" aria-label="Toggle favourite">${recipe.is_favorite ? '★' : '☆'}</button>
+          <h2 class="rd-title">${esc(recipe.name)}</h2>
+          <button id="detail-fav" type="button" class="rd-fav ${recipe.is_favorite ? 'active' : ''}" aria-label="Favourite" aria-pressed="${recipe.is_favorite}">${recipe.is_favorite ? '★' : '☆'}</button>
         </div>
 
         <div class="rd-meta">
@@ -61,28 +61,28 @@ export function renderRecipeDetail(container: HTMLElement, recipe: RecipeRecord,
         </div>
 
         <div class="rd-rating">
-          <span id="star-display" class="rd-stars">${renderStars(recipe.rating)}</span>
-          <span class="rd-star-btns">${[1,2,3,4,5].map(n => `<button class="star-btn" data-rating="${n}">${n}</button>`).join('')}<button class="star-btn" data-rating="0">✕</button></span>
+          <span id="star-display" class="rd-stars" aria-live="polite">${renderStars(recipe.rating)}</span>
+          <span class="rd-star-btns" role="group" aria-label="Set rating">${[1,2,3,4,5].map(n => `<button class="star-btn" type="button" data-rating="${n}" aria-label="Rate ${n} out of 5">${n}</button>`).join('')}<button class="star-btn" type="button" data-rating="0" aria-label="Clear rating">✕</button></span>
         </div>
 
-        ${recipe.filter_categories.length > 0 ? `<div class="rd-tags">${recipe.filter_categories.map(c => `<span class="tag">${c}</span>`).join('')}</div>` : ''}
+        ${recipe.filter_categories.length > 0 ? `<div class="rd-tags">${recipe.filter_categories.map(c => `<span class="tag">${esc(c)}</span>`).join('')}</div>` : ''}
         ${nutritionPills ? `<div class="rd-nutrition-pills">${nutritionPills}</div>` : ''}
         ${recipe.source_link ? `<a href="${esc(recipe.source_link)}" target="_blank" rel="noopener" class="rd-source-link">View source ↗</a>` : ''}
 
         <div class="rd-action-bar">
-          <button id="detail-edit" type="button">✏️ Edit</button>
-          <button id="detail-duplicate" type="button">📋 Copy</button>
-          <button id="detail-share" type="button">📤 Share</button>
-          <button id="add-to-sl" type="button">🛒 Shop</button>
+          <button id="detail-edit" type="button"><span aria-hidden="true">✏️</span> Edit</button>
+          <button id="detail-duplicate" type="button"><span aria-hidden="true">📋</span> Copy</button>
+          <button id="detail-share" type="button"><span aria-hidden="true">📤</span> Share</button>
+          <button id="add-to-sl" type="button"><span aria-hidden="true">🛒</span> Shop</button>
         </div>
 
         <div class="rd-section">
           <div class="rd-section-header">
             <h3>Ingredients</h3>
             <div class="serving-adjuster">
-              <button id="servings-down" type="button" class="serving-btn">−</button>
-              <span id="servings-display">${currentServings}</span>
-              <button id="servings-up" type="button" class="serving-btn">+</button>
+              <button id="servings-down" type="button" class="serving-btn" aria-label="Fewer servings">−</button>
+              <span id="servings-display" aria-live="polite">${currentServings}</span>
+              <button id="servings-up" type="button" class="serving-btn" aria-label="More servings">+</button>
             </div>
           </div>
           <ul class="rd-ingredients" id="ingredients-list">
@@ -97,34 +97,34 @@ export function renderRecipeDetail(container: HTMLElement, recipe: RecipeRecord,
 
         <div class="rd-section">
           <h3>Notes</h3>
-          <textarea id="detail-notes" rows="3" maxlength="5000" placeholder="Add cook notes...">${esc(recipe.cook_notes)}</textarea>
+          <textarea id="detail-notes" name="notes" rows="3" maxlength="5000" aria-label="Cook notes" autocomplete="off" placeholder="Add cook notes…">${esc(recipe.cook_notes)}</textarea>
           <button id="save-notes" type="button" class="rd-save-btn">Save notes</button>
-          <p id="notes-status" class="form-error"></p>
+          <p id="notes-status" class="form-error" role="status" aria-live="polite"></p>
         </div>
 
         <details class="rd-section rd-nutrition-section">
           <summary>Nutrition (per serving)</summary>
           <div class="nutrition-grid">
-            <div class="nutrition-row"><span class="nutr-label">Serving size</span><input id="edit-serving-size" type="text" maxlength="50" value="${esc(recipe.serving_size ?? '')}" placeholder="e.g. 1 bowl" /></div>
-            <div class="nutrition-row"><span class="nutr-label">Calories</span><input id="edit-calories" type="number" min="0" step="1" value="${recipe.calories_per_serving ?? ''}" /></div>
-            <div class="nutrition-row"><span class="nutr-label">Protein (g)</span><input id="edit-protein" type="number" min="0" step="0.1" value="${recipe.protein_per_serving ?? ''}" /></div>
-            <div class="nutrition-row"><span class="nutr-label">Total Fat (g)</span><input id="edit-fat" type="number" min="0" step="0.1" value="${recipe.total_fat ?? ''}" /></div>
-            <div class="nutrition-row"><span class="nutr-label">Sat Fat (g)</span><input id="edit-sat-fat" type="number" min="0" step="0.1" value="${recipe.saturated_fat ?? ''}" /></div>
-            <div class="nutrition-row"><span class="nutr-label">Cholesterol (mg)</span><input id="edit-cholesterol" type="number" min="0" step="1" value="${recipe.cholesterol ?? ''}" /></div>
-            <div class="nutrition-row"><span class="nutr-label">Sodium (mg)</span><input id="edit-sodium" type="number" min="0" step="1" value="${recipe.sodium ?? ''}" /></div>
-            <div class="nutrition-row"><span class="nutr-label">Carbs (g)</span><input id="edit-carbs" type="number" min="0" step="0.1" value="${recipe.total_carbohydrate ?? ''}" /></div>
-            <div class="nutrition-row"><span class="nutr-label">Fiber (g)</span><input id="edit-fiber" type="number" min="0" step="0.1" value="${recipe.dietary_fiber ?? ''}" /></div>
-            <div class="nutrition-row"><span class="nutr-label">Sugars (g)</span><input id="edit-sugars" type="number" min="0" step="0.1" value="${recipe.sugars ?? ''}" /></div>
-            <div class="nutrition-row"><span class="nutr-label">Cost (£)</span><input id="edit-cost" type="number" min="0" max="9999.99" step="0.01" value="${recipe.cost_per_portion ?? ''}" /></div>
+            <div class="nutrition-row"><label class="nutr-label" for="edit-serving-size">Serving size</label><input id="edit-serving-size" name="serving-size" type="text" autocomplete="off" maxlength="50" value="${esc(recipe.serving_size ?? '')}" placeholder="e.g. 1 bowl" /></div>
+            <div class="nutrition-row"><label class="nutr-label" for="edit-calories">Calories</label><input id="edit-calories" name="calories" type="number" autocomplete="off" inputmode="decimal" min="0" step="1" value="${recipe.calories_per_serving ?? ''}" /></div>
+            <div class="nutrition-row"><label class="nutr-label" for="edit-protein">Protein (g)</label><input id="edit-protein" name="protein" type="number" autocomplete="off" inputmode="decimal" min="0" step="0.1" value="${recipe.protein_per_serving ?? ''}" /></div>
+            <div class="nutrition-row"><label class="nutr-label" for="edit-fat">Total Fat (g)</label><input id="edit-fat" name="fat" type="number" autocomplete="off" inputmode="decimal" min="0" step="0.1" value="${recipe.total_fat ?? ''}" /></div>
+            <div class="nutrition-row"><label class="nutr-label" for="edit-sat-fat">Sat Fat (g)</label><input id="edit-sat-fat" name="sat-fat" type="number" autocomplete="off" inputmode="decimal" min="0" step="0.1" value="${recipe.saturated_fat ?? ''}" /></div>
+            <div class="nutrition-row"><label class="nutr-label" for="edit-cholesterol">Cholesterol (mg)</label><input id="edit-cholesterol" name="cholesterol" type="number" autocomplete="off" inputmode="decimal" min="0" step="1" value="${recipe.cholesterol ?? ''}" /></div>
+            <div class="nutrition-row"><label class="nutr-label" for="edit-sodium">Sodium (mg)</label><input id="edit-sodium" name="sodium" type="number" autocomplete="off" inputmode="decimal" min="0" step="1" value="${recipe.sodium ?? ''}" /></div>
+            <div class="nutrition-row"><label class="nutr-label" for="edit-carbs">Carbs (g)</label><input id="edit-carbs" name="carbs" type="number" autocomplete="off" inputmode="decimal" min="0" step="0.1" value="${recipe.total_carbohydrate ?? ''}" /></div>
+            <div class="nutrition-row"><label class="nutr-label" for="edit-fiber">Fiber (g)</label><input id="edit-fiber" name="fiber" type="number" autocomplete="off" inputmode="decimal" min="0" step="0.1" value="${recipe.dietary_fiber ?? ''}" /></div>
+            <div class="nutrition-row"><label class="nutr-label" for="edit-sugars">Sugars (g)</label><input id="edit-sugars" name="sugars" type="number" autocomplete="off" inputmode="decimal" min="0" step="0.1" value="${recipe.sugars ?? ''}" /></div>
+            <div class="nutrition-row"><label class="nutr-label" for="edit-cost">Cost (£)</label><input id="edit-cost" name="cost" type="number" autocomplete="off" inputmode="decimal" min="0" max="9999.99" step="0.01" value="${recipe.cost_per_portion ?? ''}" /></div>
           </div>
           <button id="save-nutrition" type="button" class="rd-save-btn">Save nutrition</button>
-          <p id="nutrition-status" class="form-error"></p>
+          <p id="nutrition-status" class="form-error" role="status" aria-live="polite"></p>
         </details>
 
         <div class="rd-danger-zone">
           <button id="delete-recipe" type="button" class="danger-action">Delete recipe</button>
         </div>
-        <p id="photo-status" class="form-error"></p>
+        <p id="photo-status" class="form-error" role="status" aria-live="polite"></p>
       </div>
     </section>
   `;
@@ -140,13 +140,17 @@ export function renderRecipeDetail(container: HTMLElement, recipe: RecipeRecord,
     const btn = container.querySelector<HTMLButtonElement>('#detail-fav')!;
     const nowFav = !recipe.is_favorite;
     btn.classList.toggle('active', nowFav);
+    btn.setAttribute('aria-pressed', String(nowFav));
     btn.textContent = nowFav ? '★' : '☆';
+    if (nowFav) btn.animate([{ transform: 'scale(0.8)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 220, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
     const result = await setFavorite(recipe.id, nowFav);
     if (result.ok) {
       recipe.is_favorite = nowFav;
     } else {
       btn.classList.toggle('active', !nowFav);
+      btn.setAttribute('aria-pressed', String(!nowFav));
       btn.textContent = !nowFav ? '★' : '☆';
+      showNotice('Couldn’t update favourite. Check your connection and try again.');
     }
   });
 
@@ -164,6 +168,7 @@ export function renderRecipeDetail(container: HTMLElement, recipe: RecipeRecord,
       cost_per_portion: recipe.cost_per_portion,
     });
     if (result.ok) callbacks.onBack();
+    else showNotice('Couldn’t copy the recipe. Check your connection and try again.');
   });
 
   container.querySelector<HTMLButtonElement>('#detail-share')!.addEventListener('click', async () => {
@@ -171,8 +176,12 @@ export function renderRecipeDetail(container: HTMLElement, recipe: RecipeRecord,
     if (navigator.share) {
       try { await navigator.share({ title: recipe.name, text }); } catch { /* cancelled */ }
     } else {
-      await navigator.clipboard.writeText(text);
-      alert('Recipe copied to clipboard!');
+      try {
+        await navigator.clipboard.writeText(text);
+        showNotice('Recipe copied to clipboard');
+      } catch {
+        showNotice('Couldn’t copy. Allow clipboard access and try again.');
+      }
     }
   });
 
@@ -181,14 +190,14 @@ export function renderRecipeDetail(container: HTMLElement, recipe: RecipeRecord,
     const file = (e.target as HTMLInputElement).files?.[0];
     if (!file) return;
     const statusEl = container.querySelector<HTMLParagraphElement>('#photo-status')!;
-    statusEl.textContent = 'Uploading...';
+    statusEl.textContent = 'Uploading…';
     const result = await uploadRecipePhoto(recipe.id, file);
     if (result.ok && result.path) {
       await updateRecipe(recipe.id, { photo_path: result.path });
       recipe.photo_path = result.path;
       renderRecipeDetail(container, recipe, callbacks);
     } else {
-      statusEl.textContent = result.error ?? 'Upload failed.';
+      statusEl.textContent = result.error ?? 'Couldn’t upload the photo. Check your connection and try again.';
     }
   });
 
@@ -229,7 +238,7 @@ export function renderRecipeDetail(container: HTMLElement, recipe: RecipeRecord,
     const text = container.querySelector<HTMLTextAreaElement>('#detail-notes')!.value;
     const statusEl = container.querySelector<HTMLParagraphElement>('#notes-status')!;
     const result = await updateRecipe(recipe.id, { cook_notes: text });
-    statusEl.textContent = result.ok ? 'Saved!' : 'Failed.';
+    statusEl.textContent = result.ok ? 'Saved.' : 'Couldn’t save the notes. Check your connection and try again.';
     if (result.ok) recipe.cook_notes = text;
   });
 
@@ -253,7 +262,7 @@ export function renderRecipeDetail(container: HTMLElement, recipe: RecipeRecord,
       cost_per_portion: val('#edit-cost'),
       serving_size: container.querySelector<HTMLInputElement>('#edit-serving-size')!.value.trim() || null,
     });
-    statusEl.textContent = result.ok ? 'Saved!' : 'Failed.';
+    statusEl.textContent = result.ok ? 'Saved.' : 'Couldn’t save nutrition. Check your connection and try again.';
   });
 
   // Delete
@@ -262,7 +271,7 @@ export function renderRecipeDetail(container: HTMLElement, recipe: RecipeRecord,
     if (shouldDelete) {
       const result = await deleteRecipe(recipe.id);
       if (result.ok) callbacks.onDeleted();
-      else alert('Deletion failed.');
+      else showNotice('Couldn’t delete the recipe. Check your connection and try again.');
     }
   });
 }
@@ -271,7 +280,7 @@ export function renderRecipeDetail(container: HTMLElement, recipe: RecipeRecord,
 
 function renderStars(rating: number | null): string {
   if (rating == null) return '<span class="unrated">Not rated</span>';
-  return '★'.repeat(rating) + '☆'.repeat(5 - rating);
+  return `<span role="img" aria-label="Rated ${rating} out of 5">${'★'.repeat(rating)}${'☆'.repeat(5 - rating)}</span>`;
 }
 
 function formatIngredient(i: { name: string; quantity: number | null; unit: string | null }): string {
@@ -283,7 +292,7 @@ function formatIngredient(i: { name: string; quantity: number | null; unit: stri
 }
 
 function renderIngredientsList(ingredients: { name: string; quantity: number | null; unit: string | null }[], base: number, current: number): string {
-  return scaleIngredients(ingredients, base, current).map(i => `<li>${formatIngredient(i)}</li>`).join('');
+  return scaleIngredients(ingredients, base, current).map(i => `<li>${esc(formatIngredient(i))}</li>`).join('');
 }
 
 function buildNutritionPills(recipe: RecipeRecord): string {

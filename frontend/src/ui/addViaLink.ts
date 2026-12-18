@@ -14,7 +14,7 @@ export function renderAddViaLink(container: HTMLElement, callbacks: AddViaLinkCa
       <h2>Add recipe from a link</h2>
       <form id="link-form" novalidate>
         <label for="recipe-url">Recipe URL</label>
-        <input id="recipe-url" name="url" type="url" placeholder="https://example.com/recipe" required />
+        <input id="recipe-url" name="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="https://example.com/recipe" required />
         <button type="submit">Fetch recipe</button>
         <p id="link-error" class="signin-error" role="alert" aria-live="polite"></p>
       </form>
@@ -33,7 +33,7 @@ export function renderAddViaLink(container: HTMLElement, callbacks: AddViaLinkCa
     const url = (form.elements.namedItem('url') as HTMLInputElement).value.trim();
 
     submitButton.disabled = true;
-    submitButton.textContent = 'Fetching...';
+    submitButton.textContent = 'Fetching…';
 
     const result = await importRecipeFromLink(url);
 

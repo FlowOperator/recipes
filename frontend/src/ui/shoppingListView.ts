@@ -4,11 +4,13 @@ import {
   removeItem,
   clearCheckedItems,
   clearAllItems,
+  saveShoppingList,
   addIngredientsToShoppingList,
   type ShoppingListItem,
 } from '../lib/shoppingListStore';
 import { getAisle, AISLE_ORDER } from '../lib/aisleCategories';
 import { formatShoppingListForExport } from '../lib/shoppingList';
+import { showUndoToast } from './undoToast';
 
 export function renderShoppingListView(container: HTMLElement): void {
   render();
@@ -21,8 +23,8 @@ export function renderShoppingListView(container: HTMLElement): void {
         <section class="sl-view">
           <h2>Shopping List</h2>
           <div class="sl-add">
-            <input id="sl-manual-input" type="text" placeholder="Add an item..." maxlength="100" />
-            <button id="sl-manual-add" type="button">+</button>
+            <input id="sl-manual-input" name="item" type="text" aria-label="Add an item" placeholder="Add an item…" maxlength="100" autocomplete="off" enterkeyhint="done" />
+            <button id="sl-manual-add" type="button" aria-label="Add item">+</button>
           </div>
           <div class="empty-state-hero">
             <div class="empty-state-icon">🛒</div>
@@ -47,10 +49,10 @@ export function renderShoppingListView(container: HTMLElement): void {
 
     let html = `
       <section class="sl-view">
-        <h2>Shopping List <span class="sl-count">(${uncheckedCount} remaining)</span></h2>
+        <h2>Shopping List <span class="sl-count" aria-live="polite">(${uncheckedCount} remaining)</span></h2>
         <div class="sl-add">
-          <input id="sl-manual-input" type="text" placeholder="Add an item..." maxlength="100" />
-          <button id="sl-manual-add" type="button">+</button>
+          <input id="sl-manual-input" name="item" type="text" aria-label="Add an item" placeholder="Add an item…" maxlength="100" autocomplete="off" enterkeyhint="done" />
+          <button id="sl-manual-add" type="button" aria-label="Add item">+</button>
         </div>
     `;
 
@@ -77,7 +79,7 @@ export function renderShoppingListView(container: HTMLElement): void {
                 <span class="sl-item-sources">${escapeHtml(sources)}</span>
               </div>
             </label>
-            <button class="sl-item-delete" title="Remove">✕</button>
+            <button class="sl-item-delete" type="button" title="Remove" aria-label="Remove ${escapeHtml(item.name)}">✕</button>
           </div>
         `;
       }
@@ -114,16 +116,12 @@ export function renderShoppingListView(container: HTMLElement): void {
       });
     });
 
-    container.querySelector<HTMLButtonElement>('#sl-clear-checked')!.addEventListener('click', () => {
-      clearCheckedItems();
-      render();
+    container.querySelector<HTMLButtonElement>('#sl-clear-checked')!.addEventListener('click', async () => {
+      await clearWithUndo(clearCheckedItems, 'Done items cleared');
     });
 
-    container.querySelector<HTMLButtonElement>('#sl-clear-all')!.addEventListener('click', () => {
-      if (confirm('Clear entire shopping list?')) {
-        clearAllItems();
-        render();
-      }
+    container.querySelector<HTMLButtonElement>('#sl-clear-all')!.addEventListener('click', async () => {
+      await clearWithUndo(clearAllItems, 'Shopping list cleared');
     });
 
     container.querySelector<HTMLButtonElement>('#sl-export')!.addEventListener('click', async () => {
@@ -150,6 +148,19 @@ export function renderShoppingListView(container: HTMLElement): void {
     });
 
     attachManualAdd();
+  }
+
+  /** Clears items straight away and offers a short window to bring them back. */
+  async function clearWithUndo(clear: () => void, message: string) {
+    const snapshot = getShoppingList();
+    clear();
+    render();
+    const keepCleared = await showUndoToast(message);
+    if (!keepCleared) {
+      saveShoppingList(snapshot);
+      // Only redraw if the list is still on screen.
+      if (container.querySelector('.sl-view')) render();
+    }
   }
 
   function attachManualAdd() {

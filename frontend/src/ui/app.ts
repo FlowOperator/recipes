@@ -15,43 +15,46 @@ import { VALID_CATEGORIES, COURSES } from '../lib/recipeValidation';
 import type { ExtractedRecipeFields } from '../lib/recipeTypes';
 import { showUndoToast } from './undoToast';
 
+/** True while a recipe card is lifted for drag/menu, so pull-to-refresh stays out of the way. */
+let holdActive = false;
+
 export function renderApp(container: HTMLElement, onSignOut: () => void): void {
   container.innerHTML = `
     <section class="app-shell">
       <header class="app-header">
-        <div class="app-header-brand" id="brand-home" style="cursor:pointer">
-          <div class="app-header-logo">
+        <button class="app-header-brand" id="brand-home" type="button" aria-label="Nick’s Picks, go to Home">
+          <span class="app-header-logo" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z" fill="#fff" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><path d="M13 13l8 8" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
-          </div>
-          <h1>Nick's Picks</h1>
-        </div>
+          </span>
+          <h1 translate="no">Nick’s Picks</h1>
+        </button>
         <div class="app-header-actions">
-          <button id="search-toggle" type="button" class="header-btn" aria-label="Search">
-            <svg viewBox="0 0 24 24" fill="none"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="2"/><path d="M20 20l-5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <button id="search-toggle" type="button" class="header-btn" aria-label="Search recipes">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="2"/><path d="M20 20l-5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           </button>
         </div>
       </header>
-      <div id="offline-banner" class="offline-banner hidden" role="status">You're offline. Your shopping list and saved recipes are still available.</div>
+      <div id="offline-banner" class="offline-banner hidden" role="status">You’re offline. Your shopping list and saved recipes are still available.</div>
       <main id="app-main"></main>
-      <nav class="bottom-nav">
-        <button id="nav-browse" type="button" class="nav-active">
-          <span class="nav-icon-wrap"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M3 11l9-7 9 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 10v9h5v-6h4v6h5v-9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <nav class="bottom-nav" aria-label="Main">
+        <button id="nav-browse" type="button" class="nav-active" aria-current="page">
+          <span class="nav-icon-wrap"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 11l9-7 9 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 10v9h5v-6h4v6h5v-9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
           Home
         </button>
         <button id="nav-shop" type="button">
-          <span class="nav-icon-wrap"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M4 8h16l-1.4 11a2 2 0 01-2 1.7H7.4a2 2 0 01-2-1.7L4 8z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 8V6a4 4 0 018 0v2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+          <span class="nav-icon-wrap"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8h16l-1.4 11a2 2 0 01-2 1.7H7.4a2 2 0 01-2-1.7L4 8z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 8V6a4 4 0 018 0v2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
           Shopping
         </button>
         <button id="nav-add" type="button" class="nav-add-btn">
-          <span class="nav-add-circle"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+          <span class="nav-add-circle"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></span>
           Add
         </button>
         <button id="nav-planner" type="button">
-          <span class="nav-icon-wrap"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 2v4M16 2v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+          <span class="nav-icon-wrap"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 2v4M16 2v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
           Planner
         </button>
         <button id="nav-settings" type="button">
-          <span class="nav-icon-wrap"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+          <span class="nav-icon-wrap"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
           Settings
         </button>
       </nav>
@@ -60,11 +63,11 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
 
   container.querySelector<HTMLButtonElement>('#search-toggle')!.addEventListener('click', () => {
     // Focus the search input if we're on browse, otherwise go to browse
-    if (!main.querySelector('#ingredient-search')) {
+    if (!main.querySelector('#recipe-search')) {
       showBrowse();
     }
     setTimeout(() => {
-      main.querySelector<HTMLInputElement>('#ingredient-search')?.focus();
+      main.querySelector<HTMLInputElement>('#recipe-search')?.focus();
     }, 50);
   });
 
@@ -76,7 +79,12 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
   const navButtons = container.querySelectorAll<HTMLButtonElement>('.bottom-nav button');
 
   function setActiveNav(activeId: string) {
-    navButtons.forEach((btn) => btn.classList.toggle('nav-active', btn.id === activeId));
+    navButtons.forEach((btn) => {
+      const on = btn.id === activeId;
+      btn.classList.toggle('nav-active', on);
+      if (on) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
+    });
     // Ease the new view in once per navigation (not on every in-view re-render).
     main.classList.remove('view-enter');
     void main.offsetWidth;
@@ -102,7 +110,7 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
         <div style="display:flex;flex-direction:column;gap:12px;">
           <button id="add-ai" type="button" class="add-option-card">
             <span class="add-option-icon" style="background:var(--terracotta)">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" fill="#fff"/></svg>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" fill="#fff"/></svg>
             </span>
             <span class="add-option-text">
               <strong>AI Import</strong>
@@ -111,7 +119,7 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
           </button>
           <button id="add-link" type="button" class="add-option-card">
             <span class="add-option-icon" style="background:var(--olive)">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
             </span>
             <span class="add-option-text">
               <strong>From a link</strong>
@@ -120,7 +128,7 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
           </button>
           <button id="add-manual" type="button" class="add-option-card">
             <span class="add-option-icon" style="background:var(--text-muted)">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4L16.5 3.5z" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4L16.5 3.5z" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </span>
             <span class="add-option-text">
               <strong>Manual entry</strong>
@@ -233,7 +241,7 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
 
   async function showBrowse() {
     setActiveNav('nav-browse');
-    main.innerHTML = `<div class="skeleton-list" aria-busy="true" aria-label="Loading recipes">${'<div class="skeleton-card"></div>'.repeat(4)}</div>`;
+    main.innerHTML = `<div class="skeleton-list" role="status" aria-busy="true"><span class="sr-only">Loading recipes…</span>${'<div class="skeleton-card" aria-hidden="true"></div>'.repeat(4)}</div>`;
     const recipes = await listRecipes();
 
     if (recipes.length === 0) {
@@ -250,20 +258,20 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
     // Collect all unique categories across recipes for the filter bar
     const allCats = [...new Set(recipes.flatMap(r => r.filter_categories))].sort();
     const filterChipsHtml = allCats.map(c =>
-      `<button class="filter-chip-btn" data-cat="${c}">${c}</button>`
+      `<button class="filter-chip-btn" type="button" data-cat="${escapeAttr(c)}" aria-pressed="false">${escapeHtml(c)}</button>`
     ).join('');
 
     main.innerHTML = `
-      <div class="ptr-indicator" id="ptr-indicator">↓ Pull to refresh</div>
+      <div class="ptr-indicator" id="ptr-indicator" aria-hidden="true">↓ Pull to refresh</div>
       <div class="browse-controls">
         <div class="search-row">
-          <input id="recipe-search" type="text" placeholder="Search recipes..." maxlength="100" />
+          <input id="recipe-search" name="search" type="search" aria-label="Search recipes" placeholder="Search recipes…" maxlength="100" autocomplete="off" enterkeyhint="search" />
         </div>
         <div class="sort-row">
-          <button id="filter-fav" type="button" class="sort-btn">★ Favourites</button>
-          <button id="sort-protein" type="button" class="sort-btn">Protein/cal ↓</button>
-          <button id="sort-stars" type="button" class="sort-btn">Rating ↓</button>
-          <select id="filter-stars" class="sort-btn">
+          <button id="filter-fav" type="button" class="sort-btn" aria-pressed="false">★ Favourites</button>
+          <button id="sort-protein" type="button" class="sort-btn" aria-pressed="false">Protein/cal ↓</button>
+          <button id="sort-stars" type="button" class="sort-btn" aria-pressed="false">Rating ↓</button>
+          <select id="filter-stars" name="min-rating" class="sort-btn" aria-label="Minimum rating">
             <option value="">All ratings</option>
             <option value="5">★★★★★</option>
             <option value="4">★★★★+</option>
@@ -341,9 +349,11 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
         if (activeFilters.has(cat)) {
           activeFilters.delete(cat);
           btn.classList.remove('active');
+          btn.setAttribute('aria-pressed', 'false');
         } else {
           activeFilters.add(cat);
           btn.classList.add('active');
+          btn.setAttribute('aria-pressed', 'true');
         }
         applyFilters();
       });
@@ -352,7 +362,9 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
     main.querySelector<HTMLInputElement>('#recipe-search')!.addEventListener('input', applyFilters);
     main.querySelector<HTMLButtonElement>('#filter-fav')!.addEventListener('click', () => {
       showFavoritesOnly = !showFavoritesOnly;
-      main.querySelector<HTMLButtonElement>('#filter-fav')!.classList.toggle('sort-active', showFavoritesOnly);
+      const favFilterBtn = main.querySelector<HTMLButtonElement>('#filter-fav')!;
+      favFilterBtn.classList.toggle('sort-active', showFavoritesOnly);
+      favFilterBtn.setAttribute('aria-pressed', String(showFavoritesOnly));
       applyFilters();
     });
     main.querySelector<HTMLButtonElement>('#sort-protein')!.addEventListener('click', () => {
@@ -362,6 +374,8 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
       const btn2 = main.querySelector<HTMLButtonElement>('#sort-stars')!;
       btn.classList.toggle('sort-active', sortByProtein);
       btn2.classList.remove('sort-active');
+      btn.setAttribute('aria-pressed', String(sortByProtein));
+      btn2.setAttribute('aria-pressed', 'false');
       btn.textContent = sortByProtein ? 'Protein/cal ↓ ✓' : 'Protein/cal ↓';
       btn2.textContent = 'Rating ↓';
       applyFilters();
@@ -374,6 +388,8 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
       const btn2 = main.querySelector<HTMLButtonElement>('#sort-protein')!;
       btn.classList.toggle('sort-active', sortByStars);
       btn2.classList.remove('sort-active');
+      btn.setAttribute('aria-pressed', String(sortByStars));
+      btn2.setAttribute('aria-pressed', 'false');
       btn.textContent = sortByStars ? 'Rating ↓ ✓' : 'Rating ↓';
       btn2.textContent = 'Protein/cal ↓';
       applyFilters();
@@ -416,13 +432,14 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
         let cardHeight = 0;
         let shift = 0;
         let finishing = false;
-        const EASE = 'cubic-bezier(0.2, 0.9, 0.3, 1)';
+        const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 
         const listEl = () => main.querySelector<HTMLElement>('#recipe-list');
 
         const resetHold = () => {
           cancelLongPress();
           holdReady = false;
+          holdActive = false;
           dragging = false;
           cancelAnimationFrame(scrollRaf);
           wrapper.classList.remove('dragging', 'hold-ready');
@@ -501,9 +518,9 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
             ? rects[slot].bottom - cardHeight
             : slot < origIndex ? rects[slot].top : rects[origIndex].top;
           const dy = restTop - rects[origIndex].top;
-          wrapper.style.transition = `transform 0.28s ${EASE}`;
+          wrapper.style.transition = `transform 0.22s ${EASE}`;
           wrapper.style.transform = `translateY(${dy}px) scale(1)`;
-          await new Promise(r => setTimeout(r, 290));
+          await new Promise(r => setTimeout(r, 230));
 
           const id = card.dataset.id;
           const targetId = items[slot]?.querySelector<HTMLElement>('.recipe-card')?.dataset.id;
@@ -516,6 +533,20 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
           resetHold();
           finishing = false;
           if (moved && id && targetId) await moveRecipeTo(id, targetId, before);
+        };
+
+        const deleteWithUndo = async () => {
+          const id = card.dataset.id;
+          if (!id) return;
+          wrapper.classList.add('pending-delete');
+          const shouldDelete = await showUndoToast('Recipe deleted');
+          if (!shouldDelete) {
+            wrapper.classList.remove('pending-delete');
+            return;
+          }
+          const result = await deleteRecipe(id);
+          if (result.ok) showBrowse();
+          else wrapper.classList.remove('pending-delete');
         };
 
         const openMenu = () => {
@@ -533,6 +564,7 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
               applyFilters();
             },
             onMove: (dir) => { void moveRecipe(rec.id, dir); },
+            onDelete: () => { void deleteWithUndo(); },
           });
         };
 
@@ -557,10 +589,13 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
           lastTouchAt = Date.now();
           card.style.transition = 'none';
           resetHold();
+          // Taps on the star, grip and menu buttons never start a hold.
+          if ((e.target as HTMLElement).closest('.card-fav, .card-drag-handle, .card-menu-btn')) return;
           // Hold still for a moment: card lifts. Then drag = reorder, release = menu.
           longPressTimer = window.setTimeout(() => {
             longPressTimer = undefined;
             holdReady = true;
+            holdActive = true;
             navigator.vibrate?.(30);
             wrapper.classList.add('hold-ready');
           }, 400);
@@ -617,9 +652,10 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
             return;
           }
           if (holdReady) {
-            // Held without dragging: show the action menu.
+            // Held without dragging: settle the card back, then show the action menu.
             swiping = false;
             resetHold();
+            wrapper.animate([{ transform: 'scale(1.03)' }, { transform: 'scale(1)' }], { duration: 140, easing: EASE });
             openMenu();
             return;
           }
@@ -637,10 +673,12 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
             const id = card.dataset.id;
             if (id) {
               const shouldDelete = await showUndoToast('Recipe deleted');
+              let deleted = false;
               if (shouldDelete) {
-                await deleteRecipe(id);
-                showBrowse();
-              } else {
+                deleted = (await deleteRecipe(id)).ok;
+                if (deleted) showBrowse();
+              }
+              if (!deleted) {
                 card.style.transform = '';
                 card.style.opacity = '';
                 leftAction.style.opacity = '0';
@@ -650,7 +688,7 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
             card.style.transform = 'translateX(100%)';
             card.style.opacity = '0';
             const id = card.dataset.id;
-            const name = card.querySelector<HTMLElement>('.card-body h3')?.textContent ?? '';
+            const name = card.querySelector<HTMLElement>('.card-title-btn')?.textContent ?? '';
             // Snap back, then ask which day and meal to plan it for.
             card.style.transform = '';
             card.style.opacity = '';
@@ -697,7 +735,9 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
           const id = favBtn.dataset.favId!;
           const nowFav = !favBtn.classList.contains('active');
           favBtn.classList.toggle('active', nowFav);
+          favBtn.setAttribute('aria-pressed', String(nowFav));
           favBtn.textContent = nowFav ? '★' : '☆';
+          if (nowFav) favBtn.animate([{ transform: 'scale(0.8)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 220, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
           // Keep the in-memory list in sync so the Favourites filter reflects it.
           const rec = recipes.find(r => r.id === id);
           if (rec) rec.is_favorite = nowFav;
@@ -705,9 +745,18 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
           if (!result.ok) {
             // revert on failure
             favBtn.classList.toggle('active', !nowFav);
+            favBtn.setAttribute('aria-pressed', String(!nowFav));
             favBtn.textContent = !nowFav ? '★' : '☆';
             if (rec) rec.is_favorite = !nowFav;
           }
+        });
+
+        // Visible entry point to the same actions as a long-press (keyboard and discoverable).
+        card.querySelector<HTMLButtonElement>('.card-menu-btn')?.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openMenu();
+          longPressed = false;
         });
 
         // Drag-to-reorder, initiated only from the grip handle so it never
@@ -728,7 +777,9 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
         if (url) {
           const img = document.createElement('img');
           img.src = url;
-          img.alt = name;
+          img.alt = '';
+          img.width = 72;
+          img.height = 72;
           img.className = 'card-photo';
           img.loading = 'lazy';
           placeholder.replaceWith(img);
@@ -833,10 +884,10 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
     }
 
     attachCardListeners(main.querySelector<HTMLElement>('#recipe-list')!);
-
-    // Pull-to-refresh
-    setupPullToRefresh(main, showBrowse);
   }
+
+  // Pull-to-refresh is registered once. It only acts while the Home list is showing.
+  setupPullToRefresh(main, () => { void showBrowse(); });
 
   container.querySelector<HTMLButtonElement>('#nav-browse')!.addEventListener('click', () => showBrowse());
   container.querySelector<HTMLButtonElement>('#nav-add')!.addEventListener('click', showAddMenu);
@@ -865,55 +916,69 @@ export function renderApp(container: HTMLElement, onSignOut: () => void): void {
 }
 
 function setupPullToRefresh(container: HTMLElement, onRefresh: () => void) {
-  const indicator = container.querySelector<HTMLElement>('#ptr-indicator');
-  if (!indicator) return;
-
   let startY = 0;
   let pulling = false;
+  let pull = 0;
+  const indicator = () => container.querySelector<HTMLElement>('#ptr-indicator');
+
+  // Moves the pill with transform and opacity only (no layout work while pulling).
+  const show = (el: HTMLElement, px: number, text: string) => {
+    el.classList.add('pulling');
+    el.style.transform = `translate(-50%, ${px}px)`;
+    el.style.opacity = String(Math.min(px / 30, 1));
+    el.textContent = text;
+  };
+  const hide = (el: HTMLElement) => {
+    el.classList.remove('pulling');
+    el.style.transform = '';
+    el.style.opacity = '';
+  };
 
   container.addEventListener('touchstart', (e) => {
-    // Only activate if the page is scrolled to the very top
+    // Only activate on the Home list, scrolled to the very top, and never while a card is lifted.
     const scrollTop = window.scrollY || document.documentElement.scrollTop;
-    if (scrollTop <= 5) {
+    pulling = scrollTop <= 5 && !holdActive && indicator() !== null;
+    if (pulling) {
       startY = e.touches[0].clientY;
-      pulling = true;
+      pull = 0;
     }
   }, { passive: true });
 
   container.addEventListener('touchmove', (e) => {
     if (!pulling) return;
+    const el = indicator();
+    if (!el) { pulling = false; return; }
+    if (holdActive) {
+      pulling = false;
+      hide(el);
+      return;
+    }
     const dy = e.touches[0].clientY - startY;
-    if (dy > 20 && dy < 160) {
-      indicator.style.height = `${Math.min((dy - 20) * 0.4, 44)}px`;
-      indicator.style.opacity = String(Math.min((dy - 20) / 100, 1));
-      indicator.textContent = dy > 100 ? '↑ Release to refresh' : '↓ Pull to refresh';
-    } else if (dy <= 20) {
-      // Not enough movement — reset
-      indicator.style.height = '0';
-      indicator.style.opacity = '0';
+    if (dy > 20) {
+      pull = Math.min((dy - 20) * 0.4, 44);
+      show(el, pull, pull >= 36 ? '↑ Release to refresh' : '↓ Pull to refresh');
+    } else {
+      pull = 0;
+      hide(el);
     }
   }, { passive: true });
 
   container.addEventListener('touchend', () => {
     if (!pulling) return;
     pulling = false;
-    const h = parseFloat(indicator.style.height || '0');
-    if (h >= 36) {
-      indicator.textContent = '⟳ Refreshing...';
-      indicator.style.height = '36px';
-      indicator.style.opacity = '1';
+    const el = indicator();
+    if (!el) return;
+    if (pull >= 36 && !holdActive) {
+      show(el, 36, 'Refreshing…');
       setTimeout(() => {
-        indicator.style.height = '0';
-        indicator.style.opacity = '0';
+        hide(el);
         onRefresh();
       }, 400);
     } else {
-      indicator.style.height = '0';
-      indicator.style.opacity = '0';
+      hide(el);
     }
   });
 }
-
 function buildNutritionBadge(recipe: RecipeRecord): string {
   if (recipe.calories_per_serving == null && recipe.protein_per_serving == null) return '';
 
@@ -940,42 +1005,44 @@ function buildNutritionBadge(recipe: RecipeRecord): string {
 function renderRecipeCard(recipe: RecipeRecord): string {
   const photoUrl = getPhotoUrl(recipe.photo_path);
   const emoji = getPlaceholderEmoji(recipe.filter_categories);
+  // The recipe name sits right next to the photo, so the photo itself is decorative.
   const photoHtml = photoUrl
-    ? `<img src="${photoUrl}" alt="${escapeAttr(recipe.name)}" class="card-photo" loading="lazy" />`
-    : `<div class="card-photo placeholder" data-recipe-name="${escapeAttr(recipe.name)}">${emoji}</div>`;
+    ? `<img src="${photoUrl}" alt="" width="72" height="72" class="card-photo" loading="lazy" />`
+    : `<div class="card-photo placeholder" aria-hidden="true" data-recipe-name="${escapeAttr(recipe.name)}">${emoji}</div>`;
 
   const stars = recipe.rating
-    ? '★'.repeat(recipe.rating) + '☆'.repeat(5 - recipe.rating)
+    ? `<span role="img" aria-label="Rated ${recipe.rating} out of 5">${'★'.repeat(recipe.rating)}${'☆'.repeat(5 - recipe.rating)}</span>`
     : '<span class="unrated">Not rated</span>';
 
   const nutritionHtml = buildNutritionBadge(recipe);
 
   const favClass = recipe.is_favorite ? 'card-fav active' : 'card-fav';
   const favIcon = recipe.is_favorite ? '★' : '☆';
+  const name = escapeAttr(recipe.name);
 
   return `
     <div class="swipe-container">
-      <div class="swipe-action swipe-action-left">🗑 Delete</div>
-      <div class="swipe-action swipe-action-right">📅 Plan</div>
-      <article class="recipe-card" data-id="${recipe.id}" role="button" tabindex="0">
-        <button class="${favClass}" data-fav-id="${recipe.id}" type="button" aria-label="Toggle favourite">${favIcon}</button>
-        <button class="card-drag-handle" type="button" aria-label="Drag to reorder">⠿</button>
+      <div class="swipe-action swipe-action-left" aria-hidden="true">🗑 Delete</div>
+      <div class="swipe-action swipe-action-right" aria-hidden="true">📅 Plan</div>
+      <article class="recipe-card" data-id="${recipe.id}">
+        <button class="${favClass}" data-fav-id="${recipe.id}" type="button" aria-label="Favourite ${name}" aria-pressed="${recipe.is_favorite}">${favIcon}</button>
+        <button class="card-menu-btn" type="button" aria-label="More actions for ${name}" aria-haspopup="dialog">⋯</button>
+        <button class="card-drag-handle" type="button" aria-hidden="true" tabindex="-1">⠿</button>
         ${photoHtml}
         <div class="card-body">
-          <h3>${escapeHtml(recipe.name)}</h3>
+          <h3><button class="card-title-btn" type="button">${escapeHtml(recipe.name)}</button></h3>
           <div class="card-meta">
             <span class="card-rating">${stars}</span>
             ${recipe.time_to_cook_minutes ? `<span>${recipe.time_to_cook_minutes} min</span>` : ''}
             ${recipe.servings ? `<span>${recipe.servings} servings</span>` : ''}
           </div>
           ${nutritionHtml}
-          <div class="card-categories">${recipe.filter_categories.map((c) => `<span class="tag">${c}</span>`).join('')}</div>
+          <div class="card-categories">${recipe.filter_categories.map((c) => `<span class="tag">${escapeHtml(c)}</span>`).join('')}</div>
         </div>
       </article>
     </div>
   `;
 }
-
 function escapeAttr(s: string): string {
   return s.replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }

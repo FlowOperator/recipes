@@ -63,7 +63,9 @@ h1, h2, h3 {
 }
 
 a { color: var(--terracotta); }
-a:hover { color: var(--terracotta-hover); }
+@media (hover: hover) and (pointer: fine) {
+  a:hover { color: var(--terracotta-hover); }
+}
 
 #app {
   max-width: 480px;
@@ -309,7 +311,9 @@ a:hover { color: var(--terracotta-hover); }
 }
 
 .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
-.btn-primary:hover:not(:disabled) { background: var(--terracotta-hover); }
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover:not(:disabled) { background: var(--terracotta-hover); }
+}
 
 .btn-secondary {
   background: transparent;
@@ -352,7 +356,9 @@ a:hover { color: var(--terracotta-hover); }
 }
 
 .recipe-card:active { transform: scale(0.98); }
-.recipe-card:hover { box-shadow: var(--shadow-lg); }
+@media (hover: hover) and (pointer: fine) {
+  .recipe-card:hover { box-shadow: var(--shadow-lg); }
+}
 
 .card-photo {
   width: 72px;
@@ -385,9 +391,25 @@ a:hover { color: var(--terracotta-hover); }
   font: 600 15px/1.25 var(--font-body);
   color: var(--text-dark);
   margin: 0;
-  white-space: nowrap;
+}
+
+/* The recipe name is a real button (keyboard and screen readers), styled as plain text. */
+.card-title-btn {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
+  max-width: 100%;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
 }
 
 .card-meta {
@@ -773,7 +795,9 @@ pre {
   color: var(--text-dark);
 }
 
-.star-btn:hover { border-color: var(--terracotta); color: var(--terracotta); }
+@media (hover: hover) and (pointer: fine) {
+  .star-btn:hover { border-color: var(--terracotta); color: var(--terracotta); }
+}
 
 .detail-meta {
   display: flex;
@@ -984,7 +1008,9 @@ pre {
   margin-top: 2px;
 }
 
-.sl-item-delete:hover { color: var(--error); }
+@media (hover: hover) and (pointer: fine) {
+  .sl-item-delete:hover { color: var(--error); }
+}
 
 .sl-bottom-actions {
   display: flex;
@@ -1185,7 +1211,9 @@ pre {
   transition: box-shadow 0.12s;
 }
 
-.add-option-card:hover { box-shadow: var(--shadow-lg); }
+@media (hover: hover) and (pointer: fine) {
+  .add-option-card:hover { box-shadow: var(--shadow-lg); }
+}
 
 .add-option-icon {
   width: 44px;
@@ -1230,7 +1258,9 @@ pre {
   transition: box-shadow 0.12s;
 }
 
-.course-tile:hover { box-shadow: var(--shadow-lg); }
+@media (hover: hover) and (pointer: fine) {
+  .course-tile:hover { box-shadow: var(--shadow-lg); }
+}
 
 .course-tile-photo {
   width: 100%;
@@ -1280,10 +1310,12 @@ pre {
   justify-content: center;
 }
 
-.serving-btn:hover {
-  background: var(--terracotta);
-  color: #fff;
-  border-color: var(--terracotta);
+@media (hover: hover) and (pointer: fine) {
+  .serving-btn:hover {
+    background: var(--terracotta);
+    color: #fff;
+    border-color: var(--terracotta);
+  }
 }
 
 .serving-base {
@@ -1564,10 +1596,12 @@ pre {
   cursor: pointer;
 }
 
-.detail-action-row button:hover {
-  background: var(--terracotta);
-  color: #fff;
-  border-color: var(--terracotta);
+@media (hover: hover) and (pointer: fine) {
+  .detail-action-row button:hover {
+    background: var(--terracotta);
+    color: #fff;
+    border-color: var(--terracotta);
+  }
 }
 
 .shopping-section button, #sl-export, #save-notes {
@@ -1608,10 +1642,12 @@ pre {
   margin: 8px 0;
 }
 
-.photo-upload-btn:hover {
-  background: var(--terracotta);
-  color: #fff;
-  border-color: var(--terracotta);
+@media (hover: hover) and (pointer: fine) {
+  .photo-upload-btn:hover {
+    background: var(--terracotta);
+    color: #fff;
+    border-color: var(--terracotta);
+  }
 }
 
 .hidden-file-input {
@@ -1770,7 +1806,9 @@ pre {
   color: var(--text-light);
   padding: 4px;
 }
-.planner-meal-remove:hover { color: var(--error); }
+@media (hover: hover) and (pointer: fine) {
+  .planner-meal-remove:hover { color: var(--error); }
+}
 
 /* Searchable recipe picker */
 .planner-picker { display: flex; flex-direction: column; max-height: 80vh; }
@@ -1945,7 +1983,9 @@ pre {
   cursor: pointer;
 }
 
-.rd-star-btns .star-btn:hover { border-color: var(--terracotta); color: var(--terracotta); }
+@media (hover: hover) and (pointer: fine) {
+  .rd-star-btns .star-btn:hover { border-color: var(--terracotta); color: var(--terracotta); }
+}
 
 .rd-tags {
   display: flex;
@@ -1987,10 +2027,12 @@ pre {
   white-space: nowrap;
 }
 
-.rd-action-bar button:hover {
-  background: var(--terracotta);
-  color: #fff;
-  border-color: var(--terracotta);
+@media (hover: hover) and (pointer: fine) {
+  .rd-action-bar button:hover {
+    background: var(--terracotta);
+    color: #fff;
+    border-color: var(--terracotta);
+  }
 }
 
 .rd-section {
@@ -2112,7 +2154,6 @@ pre {
   position: relative;
   z-index: 1;
   touch-action: pan-y;
-  will-change: transform;
 }
 
 .recipe-card.swipe-added {
@@ -2176,16 +2217,25 @@ pre {
 
 /* === PULL TO REFRESH === */
 .ptr-indicator {
-  height: 0;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  z-index: 90;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--cream-surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
   font: 500 13px/1 var(--font-body);
   color: var(--terracotta);
+  white-space: nowrap;
   opacity: 0;
-  transition: height 0.2s, opacity 0.2s;
+  transform: translate(-50%, -24px);
+  transition: transform 0.2s cubic-bezier(0.23, 1, 0.32, 1), opacity 0.2s ease-out;
+  pointer-events: none;
 }
+/* While the finger is pulling, follow it exactly (no easing lag). */
+.ptr-indicator.pulling { transition: none; }
 
 /* === UNDO TOAST === */
 .undo-toast {
@@ -2227,8 +2277,10 @@ pre {
   border-radius: 4px;
 }
 
-.undo-toast-btn:hover {
-  background: rgba(255,255,255,0.1);
+@media (hover: hover) and (pointer: fine) {
+  .undo-toast-btn:hover {
+    background: rgba(255,255,255,0.1);
+  }
 }
 
 /* === OFFLINE BANNER === */
@@ -2296,20 +2348,24 @@ pre {
   font: 500 15px/1.2 var(--font-body);
   cursor: pointer;
 }
-.ra-menu button:hover, .ra-menu button:active { background: var(--cream-warm); }
+.ra-menu button:active { background: var(--cream-warm); }
+@media (hover: hover) and (pointer: fine) {
+  .ra-menu button:hover { background: var(--cream-warm); }
+}
 
 /* Hold-to-drag: card lifts when ready, neighbours slide aside while dragging */
 .swipe-container {
-  transition: transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1), box-shadow 0.18s ease;
-  will-change: transform;
+  transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1), box-shadow 0.18s ease-out;
 }
 .swipe-container.hold-ready {
-  transform: scale(1.025);
+  transform: scale(1.03);
   box-shadow: 0 14px 28px oklch(23% 0.02 40 / 0.22);
   z-index: 50;
+  will-change: transform;
 }
 .recipe-grid.reordering .swipe-container {
-  transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+  transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
 }
 .recipe-grid.reordering .swipe-container.dragging {
   transition: none; /* follows the finger exactly */
@@ -2358,31 +2414,43 @@ body { overscroll-behavior-y: none; }
 }
 .bottom-nav { padding-bottom: calc(10px + max(env(safe-area-inset-bottom), 14px)); }
 
-/* Tactile press feedback */
-button, .add-option-card, .course-tile {
-  transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
-}
-button:active:not(:disabled), .add-option-card:active, .course-tile:active { transform: scale(0.96); }
-.bottom-nav button:active .nav-icon-wrap { transform: scale(0.9); }
-.nav-icon-wrap { transition: transform 0.12s ease, background-color 0.2s ease; }
-/* the lifted/dragged recipe wrapper and its inner buttons keep their own transforms */
-.swipe-container button:active { transform: none; }
+/* Tactile press feedback: text buttons shrink slightly, tiny icon buttons do not */
+:root { --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1); }
 
-/* Views ease in rather than snapping */
-@keyframes view-in {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
+.btn-primary, .btn-secondary, .sort-btn, .add-option-card, .course-tile,
+.rd-action-bar button, .rd-save-btn, .ra-chip, .ra-menu button, .ef-tab, .filter-chip-btn {
+  transition: transform 160ms var(--ease-out), background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out, box-shadow 150ms ease-out;
 }
-#app-main.view-enter > * { animation: view-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.btn-primary:active:not(:disabled), .btn-secondary:active:not(:disabled), .sort-btn:active,
+.add-option-card:active, .course-tile:active, .rd-action-bar button:active, .rd-save-btn:active,
+.ra-chip:active, .ra-menu button:active { transform: scale(0.97); }
 
-/* Sheets and backdrops */
+.nav-icon-wrap { transition: transform 160ms var(--ease-out), background-color 200ms ease-out; }
+.bottom-nav button:active .nav-icon-wrap { transform: scale(0.92); }
+/* Views fade in briefly. Tab changes are frequent, so this stays subtle. */
+@keyframes view-in { from { opacity: 0; } to { opacity: 1; } }
+#app-main.view-enter > * { animation: view-in 140ms ease-out; }
+
+/* Sheets and backdrops: ease in, then leave faster than they arrived */
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
-.ef-overlay { animation: fade-in 0.18s ease; }
-.ra-sheet, .ef-picker { animation: sheet-up 0.3s cubic-bezier(0.2, 0.9, 0.3, 1); }
-.ef-overlay { backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+.ef-overlay {
+  animation: fade-in 180ms ease-out;
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  overscroll-behavior: contain;
+}
+.ra-sheet, .ef-picker { animation: sheet-up 280ms var(--ease-drawer); overscroll-behavior: contain; }
+.planner-recipe-list { overscroll-behavior: contain; }
+.ef-overlay.closing { opacity: 0; transition: opacity 180ms ease-out; pointer-events: none; }
+.ef-overlay.closing .ra-sheet,
+.ef-overlay.closing .ef-picker {
+  animation: none;
+  transform: translateY(100%);
+  transition: transform 180ms var(--ease-drawer);
+}
 
-/* Loading skeletons */
+/* Loading skeletons (stop shimmering after a few seconds) */
 @keyframes shimmer { to { background-position: -200% 0; } }
 .skeleton-card {
   height: 108px;
@@ -2390,10 +2458,9 @@ button:active:not(:disabled), .add-option-card:active, .course-tile:active { tra
   border: 1px solid var(--border);
   background: linear-gradient(100deg, var(--cream-surface) 30%, var(--cream-warm) 50%, var(--cream-surface) 70%);
   background-size: 200% 100%;
-  animation: shimmer 1.3s linear infinite;
+  animation: shimmer 1.3s linear 6;
 }
 .skeleton-list { display: flex; flex-direction: column; gap: 12px; padding-top: 8px; }
-
 /* Shopping list: ticking an item feels responsive */
 .sl-item { transition: opacity 0.2s ease, background-color 0.2s ease; }
 .sl-item-checked { opacity: 0.55; }
@@ -2405,3 +2472,89 @@ button:active:not(:disabled), .add-option-card:active, .course-tile:active { tra
     transition-duration: 0.01ms !important;
   }
 }
+
+/* === ACCESSIBILITY AND TEXT === */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Visible keyboard focus everywhere (also replaces the removed outlines on form rows) */
+:focus-visible { outline: 2px solid var(--terracotta); outline-offset: 2px; }
+.ef-row-input:focus-visible,
+.ef-panel textarea:focus-visible,
+.ef-title-input:focus-visible,
+.rd-section textarea:focus-visible { outline: 2px solid var(--terracotta); outline-offset: 2px; }
+.rd-photo-actions:has(:focus-visible) .rd-upload-btn { outline: 2px solid var(--terracotta); outline-offset: 2px; }
+
+/* Keep focused items clear of the sticky header and the fixed tab bar */
+html { scroll-padding-top: 72px; scroll-padding-bottom: 120px; }
+
+h1, h2, h3 { text-wrap: balance; }
+p, li { text-wrap: pretty; }
+
+.serving-adjuster, #servings-display, .planner-day-count, .sl-count, .card-meta, .card-nutrition,
+.rd-meta, .rd-nutrition-pills, .nutrition-row input, .ra-chip small { font-variant-numeric: tabular-nums; }
+
+/* === BUTTON-ISED CONTROLS (were div/span with click handlers) === */
+.app-header-brand {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ef-row-btn {
+  width: 100%;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.planner-meal-open {
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+  min-width: 0;
+  cursor: pointer;
+}
+
+/* Visible "more actions" button on each recipe card (same menu as press-and-hold) */
+.card-menu-btn {
+  position: absolute;
+  bottom: 2px;
+  right: 34px;
+  z-index: 3;
+  width: 36px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--text-light);
+  cursor: pointer;
+}
+.swipe-container.pending-delete { opacity: 0.35; pointer-events: none; }
+.ra-menu-danger { color: var(--error); }
+
+/* Planner confirmation fades out instead of vanishing */
+@keyframes toast-life {
+  0% { opacity: 0; transform: translateY(-4px); }
+  8% { opacity: 1; transform: none; }
+  85% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.planner-toast { animation: toast-life 2.5s ease-out forwards; }

@@ -1,6 +1,8 @@
 import type { ExtractedRecipeFields, RecipeIngredient } from '../lib/recipeTypes';
 import { validateRecipeForm, VALID_CATEGORIES, COURSES, FOOD_CATEGORIES } from '../lib/recipeValidation';
 import { createRecipe, updateRecipe, getAllTags } from '../lib/recipeStore';
+import { showOverlay } from './overlay';
+import { showNotice } from './undoToast';
 
 export interface RecipeFormCallbacks {
   onSaved: () => void;
@@ -17,6 +19,17 @@ export interface RecipeFormCallbacks {
  * the draft is cleared on successful save or explicit close.
  */
 const DRAFT_KEY = 'recipe-site:recipe-draft';
+
+/** Where to send the user when validation fails on a given field. */
+const FIELD_TARGETS: Record<string, { tab: string; selector: string }> = {
+  name: { tab: 'overview', selector: '#rf-name' },
+  sourceLink: { tab: 'overview', selector: '#rf-source' },
+  servings: { tab: 'overview', selector: '#rf-servings' },
+  timeToCookMinutes: { tab: 'overview', selector: '#rf-time' },
+  filterCategories: { tab: 'overview', selector: '#row-categories' },
+  ingredients: { tab: 'ingredients', selector: '#rf-ingredients' },
+  method: { tab: 'directions', selector: '#rf-method' },
+};
 
 interface RecipeDraft {
   name: string;
@@ -120,82 +133,82 @@ export async function renderRecipeForm(
         <h2>${editId ? 'Edit recipe' : prefill ? 'Review recipe' : 'Add recipe'}</h2>
         <button id="ef-save" type="button" class="ef-save-btn">Save</button>
       </div>
-      <div class="edit-form-tabs">
-        <button class="ef-tab active" data-tab="overview">Overview</button>
-        <button class="ef-tab" data-tab="ingredients">Ingredients</button>
-        <button class="ef-tab" data-tab="directions">Directions</button>
-        <button class="ef-tab" data-tab="notes">Notes</button>
-        <button class="ef-tab" data-tab="nutrition">Nutrition</button>
+      <div class="edit-form-tabs" role="tablist" aria-label="Recipe sections">
+        <button class="ef-tab active" type="button" role="tab" aria-selected="true" data-tab="overview">Overview</button>
+        <button class="ef-tab" type="button" role="tab" aria-selected="false" data-tab="ingredients">Ingredients</button>
+        <button class="ef-tab" type="button" role="tab" aria-selected="false" data-tab="directions">Directions</button>
+        <button class="ef-tab" type="button" role="tab" aria-selected="false" data-tab="notes">Notes</button>
+        <button class="ef-tab" type="button" role="tab" aria-selected="false" data-tab="nutrition">Nutrition</button>
       </div>
       <form id="recipe-form" novalidate>
-        <div class="ef-panel active" data-panel="overview">
-          <input id="rf-name" name="name" type="text" maxlength="200" value="${escapeAttr(initName)}" placeholder="Recipe name *" class="ef-title-input" required />
+        <div class="ef-panel active" role="tabpanel" data-panel="overview">
+          <input id="rf-name" name="name" type="text" maxlength="200" autocomplete="off" aria-label="Recipe name" aria-required="true" value="${escapeAttr(initName)}" placeholder="Recipe name *" class="ef-title-input" required />
 
           <div class="ef-row-list">
-            <div class="ef-row" id="row-courses">
+            <button type="button" class="ef-row ef-row-btn" id="row-courses" aria-haspopup="dialog">
               <span class="ef-row-label">Courses</span>
-              <span class="ef-row-value" id="courses-display">${currentCourses.join(', ') || '—'}</span>
-              <span class="ef-row-chevron">›</span>
-            </div>
-            <div class="ef-row" id="row-categories">
+              <span class="ef-row-value" id="courses-display">${escapeHtml(currentCourses.join(', ') || '—')}</span>
+              <span class="ef-row-chevron" aria-hidden="true">›</span>
+            </button>
+            <button type="button" class="ef-row ef-row-btn" id="row-categories" aria-haspopup="dialog">
               <span class="ef-row-label">Categories</span>
-              <span class="ef-row-value" id="categories-display">${[...currentCategories, ...currentMealTypes].join(', ') || '—'}</span>
-              <span class="ef-row-chevron">›</span>
+              <span class="ef-row-value" id="categories-display">${escapeHtml([...currentCategories, ...currentMealTypes].join(', ') || '—')}</span>
+              <span class="ef-row-chevron" aria-hidden="true">›</span>
+            </button>
+            <div class="ef-row">
+              <label class="ef-row-label" for="rf-source">Source</label>
+              <input id="rf-source" name="sourceLink" type="url" inputmode="url" autocomplete="off" spellcheck="false" maxlength="2048" value="${escapeAttr(initSource)}" placeholder="URL" class="ef-row-input" />
             </div>
             <div class="ef-row">
-              <span class="ef-row-label">Source</span>
-              <input id="rf-source" name="sourceLink" type="url" maxlength="2048" value="${escapeAttr(initSource)}" placeholder="URL" class="ef-row-input" />
+              <label class="ef-row-label" for="rf-servings">Servings</label>
+              <input id="rf-servings" name="servings" type="number" inputmode="numeric" autocomplete="off" min="1" max="100" value="${escapeAttr(initServings)}" placeholder="—" class="ef-row-input ef-row-short" />
             </div>
             <div class="ef-row">
-              <span class="ef-row-label">Servings</span>
-              <input id="rf-servings" name="servings" type="number" min="1" max="100" value="${escapeAttr(initServings)}" placeholder="—" class="ef-row-input ef-row-short" />
+              <label class="ef-row-label" for="rf-time">Cook time</label>
+              <input id="rf-time" name="timeToCookMinutes" type="number" inputmode="numeric" autocomplete="off" min="1" max="1440" value="${escapeAttr(initTime)}" placeholder="mins" class="ef-row-input ef-row-short" />
             </div>
             <div class="ef-row">
-              <span class="ef-row-label">Cook time</span>
-              <input id="rf-time" name="timeToCookMinutes" type="number" min="1" max="1440" value="${escapeAttr(initTime)}" placeholder="mins" class="ef-row-input ef-row-short" />
-            </div>
-            <div class="ef-row">
-              <span class="ef-row-label">Cost/portion</span>
-              <input id="rf-cost" name="costPerPortion" type="number" min="0" max="9999.99" step="0.01" value="${escapeAttr(initCost)}" placeholder="£" class="ef-row-input ef-row-short" />
+              <label class="ef-row-label" for="rf-cost">Cost/portion</label>
+              <input id="rf-cost" name="costPerPortion" type="number" inputmode="decimal" autocomplete="off" min="0" max="9999.99" step="0.01" value="${escapeAttr(initCost)}" placeholder="£" class="ef-row-input ef-row-short" />
             </div>
           </div>
         </div>
 
-        <div class="ef-panel" data-panel="ingredients">
-          <textarea id="rf-ingredients" name="ingredients" rows="16" placeholder="One ingredient per line&#10;e.g. 200g flour&#10;2 tbsp olive oil&#10;Salt and pepper">${escapeHtml(ingredientsText)}</textarea>
+        <div class="ef-panel" role="tabpanel" data-panel="ingredients">
+          <textarea id="rf-ingredients" name="ingredients" rows="16" aria-label="Ingredients, one per line" autocomplete="off" placeholder="One ingredient per line&#10;e.g. 200g flour&#10;2 tbsp olive oil&#10;Salt and pepper">${escapeHtml(ingredientsText)}</textarea>
         </div>
 
-        <div class="ef-panel" data-panel="directions">
-          <textarea id="rf-method" name="method" rows="16" maxlength="10000" placeholder="Write or paste the method here...">${escapeHtml(initMethod)}</textarea>
+        <div class="ef-panel" role="tabpanel" data-panel="directions">
+          <textarea id="rf-method" name="method" rows="16" maxlength="10000" aria-label="Method" autocomplete="off" placeholder="Write or paste the method here…">${escapeHtml(initMethod)}</textarea>
         </div>
 
-        <div class="ef-panel" data-panel="notes">
-          <textarea id="rf-notes" name="notes" rows="10" maxlength="5000" placeholder="Cook notes, tips, variations...">${escapeHtml(initNotes)}</textarea>
+        <div class="ef-panel" role="tabpanel" data-panel="notes">
+          <textarea id="rf-notes" name="notes" rows="10" maxlength="5000" aria-label="Notes" autocomplete="off" placeholder="Cook notes, tips, variations…">${escapeHtml(initNotes)}</textarea>
         </div>
 
-        <div class="ef-panel" data-panel="nutrition">
+        <div class="ef-panel" role="tabpanel" data-panel="nutrition">
           <p class="ef-section-label">Amount per serving</p>
           <div class="ef-row-list">
             <div class="ef-row">
-              <span class="ef-row-label">Calories</span>
-              <input id="rf-calories" name="caloriesPerServing" type="number" min="0" step="1" value="${escapeAttr(initCalories)}" placeholder="—" class="ef-row-input ef-row-short" />
+              <label class="ef-row-label" for="rf-calories">Calories</label>
+              <input id="rf-calories" name="caloriesPerServing" type="number" inputmode="numeric" autocomplete="off" min="0" step="1" value="${escapeAttr(initCalories)}" placeholder="—" class="ef-row-input ef-row-short" />
             </div>
             <div class="ef-row">
-              <span class="ef-row-label">Protein (g)</span>
-              <input id="rf-protein" name="proteinPerServing" type="number" min="0" step="0.1" value="${escapeAttr(initProtein)}" placeholder="—" class="ef-row-input ef-row-short" />
+              <label class="ef-row-label" for="rf-protein">Protein (g)</label>
+              <input id="rf-protein" name="proteinPerServing" type="number" inputmode="decimal" autocomplete="off" min="0" step="0.1" value="${escapeAttr(initProtein)}" placeholder="—" class="ef-row-input ef-row-short" />
             </div>
           </div>
         </div>
 
         <!-- Hidden tag pickers (shown as modals when row is tapped) -->
         <div id="tag-picker-overlay" class="ef-overlay hidden">
-          <div class="ef-picker">
+          <div class="ef-picker" role="dialog" aria-modal="true" aria-labelledby="picker-title">
             <div class="ef-picker-header">
-              <button type="button" id="picker-close" class="ef-close-btn">✕</button>
+              <button type="button" id="picker-close" class="ef-close-btn" aria-label="Close">✕</button>
               <h3 id="picker-title">Select</h3>
             </div>
             <div id="picker-chips" class="categories-grid"></div>
-            <div class="add-tag-row"><input id="picker-new" type="text" placeholder="Add new..." maxlength="50" /><button type="button" id="picker-add-btn" class="add-tag-btn">+</button></div>
+            <div class="add-tag-row"><input id="picker-new" name="new-tag" type="text" aria-label="New tag name" placeholder="Add new…" maxlength="50" autocomplete="off" /><button type="button" id="picker-add-btn" class="add-tag-btn" aria-label="Add tag">+</button></div>
           </div>
         </div>
 
@@ -208,12 +221,17 @@ export async function renderRecipeForm(
   const tabs = container.querySelectorAll<HTMLButtonElement>('.ef-tab');
   const panels = container.querySelectorAll<HTMLElement>('.ef-panel');
 
-  tabs.forEach(tab => {
-    tab.addEventListener('click', () => {
-      const target = tab.dataset.tab!;
-      tabs.forEach(t => t.classList.toggle('active', t.dataset.tab === target));
-      panels.forEach(p => p.classList.toggle('active', p.dataset.panel === target));
+  function switchTab(target: string) {
+    tabs.forEach(t => {
+      const on = t.dataset.tab === target;
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', String(on));
     });
+    panels.forEach(p => p.classList.toggle('active', p.dataset.panel === target));
+  }
+
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => switchTab(tab.dataset.tab!));
   });
 
   // === Tag picker logic ===
@@ -229,6 +247,8 @@ export async function renderRecipeForm(
   const allCategoryOptions = [...new Set([...VALID_CATEGORIES, ...FOOD_CATEGORIES, ...customFoodTagsGlobal])];
 
   let activePicker: 'courses' | 'categories' | null = null;
+  let closePicker: (() => void) | null = null;
+  let dirty = false; // unsaved edits to an existing recipe
 
   // === Draft auto-save (new recipes only) ===
   // Captures the current form state so an unexpected page reload (iOS Safari
@@ -272,7 +292,7 @@ export async function renderRecipeForm(
 
   function openPicker(type: 'courses' | 'categories') {
     activePicker = type;
-    overlay.classList.remove('hidden');
+    closePicker = showOverlay(overlay, { onClose: () => { activePicker = null; } });
     if (type === 'courses') {
       pickerTitle.textContent = 'Courses';
       renderPickerChips(COURSES, selectedCourses);
@@ -284,7 +304,7 @@ export async function renderRecipeForm(
 
   function renderPickerChips(options: string[], selected: Set<string>) {
     pickerChips.innerHTML = options.map(opt =>
-      `<label class="category-chip"><input type="checkbox" value="${opt}" ${selected.has(opt) ? 'checked' : ''} /> ${opt}</label>`
+      `<label class="category-chip"><input type="checkbox" value="${escapeAttr(opt)}" ${selected.has(opt) ? 'checked' : ''} /> ${escapeHtml(opt)}</label>`
     ).join('');
     pickerChips.querySelectorAll<HTMLInputElement>('input').forEach(cb => {
       cb.addEventListener('change', () => {
@@ -301,15 +321,13 @@ export async function renderRecipeForm(
     container.querySelector<HTMLElement>('#categories-display')!.textContent =
       [...selectedCategories].join(', ') || '—';
     persistDraft();
+    if (!isNewRecipe) dirty = true;
   }
 
   container.querySelector<HTMLElement>('#row-courses')!.addEventListener('click', () => openPicker('courses'));
   container.querySelector<HTMLElement>('#row-categories')!.addEventListener('click', () => openPicker('categories'));
 
-  container.querySelector<HTMLButtonElement>('#picker-close')!.addEventListener('click', () => {
-    overlay.classList.add('hidden');
-    activePicker = null;
-  });
+  container.querySelector<HTMLButtonElement>('#picker-close')!.addEventListener('click', () => closePicker?.());
 
   container.querySelector<HTMLButtonElement>('#picker-add-btn')!.addEventListener('click', () => {
     const val = pickerNewInput.value.trim().toLowerCase();
@@ -328,7 +346,26 @@ export async function renderRecipeForm(
   });
 
   // === Close / Cancel ===
+  const formForDirty = container.querySelector<HTMLFormElement>('#recipe-form')!;
+  if (!isNewRecipe) {
+    formForDirty.addEventListener('input', () => { dirty = true; });
+    window.addEventListener('beforeunload', (e) => {
+      // Only while this form is still on screen.
+      if (dirty && document.contains(formForDirty)) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+  }
+  let discardArmed = false;
+
   container.querySelector<HTMLButtonElement>('#ef-close')!.addEventListener('click', () => {
+    if (dirty && !discardArmed) {
+      discardArmed = true;
+      showNotice('You have unsaved changes. Tap ✕ again to discard them.', 4000);
+      window.setTimeout(() => { discardArmed = false; }, 4000);
+      return;
+    }
     // Explicit close discards the new-recipe draft so it doesn't resurface later.
     if (isNewRecipe) clearDraft();
     callbacks.onCancel();
@@ -344,15 +381,17 @@ export async function renderRecipeForm(
     const errors = validateRecipeForm(formData);
     if (errors.length > 0) {
       errorEl.textContent = errors.map(e => e.message).join(' ');
-      // Switch to overview tab to show error
-      tabs.forEach(t => t.classList.toggle('active', t.dataset.tab === 'overview'));
-      panels.forEach(p => p.classList.toggle('active', p.dataset.panel === 'overview'));
+      // Take the user to the first field with a problem.
+      const target = FIELD_TARGETS[errors[0].field] ?? FIELD_TARGETS.name;
+      switchTab(target.tab);
+      container.querySelector<HTMLElement>(target.selector)?.focus();
+      errorEl.scrollIntoView({ block: 'nearest' });
       return;
     }
 
     const saveBtn = container.querySelector<HTMLButtonElement>('#ef-save')!;
     saveBtn.disabled = true;
-    saveBtn.textContent = '...';
+    saveBtn.textContent = 'Saving…';
 
     const result = editId
       ? await updateRecipe(editId, {
@@ -384,11 +423,12 @@ export async function renderRecipeForm(
     saveBtn.textContent = 'Save';
 
     if (!result.ok) {
-      errorEl.textContent = result.error ?? 'Failed to save.';
+      errorEl.textContent = result.error ?? 'Couldn’t save the recipe. Check your connection and try again.';
       return;
     }
 
     // Saved successfully — the draft is no longer needed.
+    dirty = false;
     clearDraft();
     callbacks.onSaved();
   });

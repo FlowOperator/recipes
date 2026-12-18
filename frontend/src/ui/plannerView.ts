@@ -1,5 +1,7 @@
-import { getMealPlan, addToMealPlan, removeFromMealPlan, localDateStr, type MealPlanEntry } from '../lib/mealPlanStore';
+import { getMealPlan, saveMealPlan, addToMealPlan, removeFromMealPlan, localDateStr, type MealPlanEntry } from '../lib/mealPlanStore';
 import { addIngredientsToShoppingList } from '../lib/shoppingListStore';
+import { showOverlay } from './overlay';
+import { showUndoToast } from './undoToast';
 import { listRecipes, type RecipeRecord } from '../lib/recipeStore';
 import { getPhotoUrl, getPlaceholderEmoji } from '../lib/photoStorage';
 
@@ -54,7 +56,7 @@ export async function renderPlannerView(container: HTMLElement, callbacks: Plann
     const rec = recipeById.get(recipeId);
     if (!rec) return `<span class="pl-slot-thumb pl-slot-thumb-missing">🍽️</span>`;
     const url = getPhotoUrl(rec.photo_path);
-    if (url) return `<img class="pl-slot-thumb" src="${url}" alt="" loading="lazy" />`;
+    if (url) return `<img class="pl-slot-thumb" src="${url}" alt="" width="36" height="36" loading="lazy" />`;
     return `<span class="pl-slot-thumb pl-slot-thumb-ph">${getPlaceholderEmoji(rec.filter_categories)}</span>`;
   }
 
@@ -107,8 +109,8 @@ export async function renderPlannerView(container: HTMLElement, callbacks: Plann
             html += `
               <div class="planner-meal" data-recipe-id="${e.recipeId}">
                 ${thumbFor(e.recipeId)}
-                <span class="planner-meal-name">${escapeHtml(e.recipeName)}</span>
-                <button class="planner-meal-remove" data-date="${date}" data-idx="${idx}" type="button" aria-label="Remove">✕</button>
+                <button class="planner-meal-name planner-meal-open" type="button">${escapeHtml(e.recipeName)}</button>
+                <button class="planner-meal-remove" data-date="${date}" data-idx="${idx}" type="button" aria-label="Remove ${escapeAttr(e.recipeName)}">✕</button>
               </div>`;
           }
           html += `</div>`;
@@ -125,12 +127,12 @@ export async function renderPlannerView(container: HTMLElement, callbacks: Plann
     // Recipe picker modal (searchable list)
     html += `
       <div id="planner-picker" class="ef-overlay hidden">
-        <div class="ef-picker planner-picker">
+        <div class="ef-picker planner-picker" role="dialog" aria-modal="true" aria-labelledby="planner-picker-title">
           <div class="ef-picker-header">
-            <button type="button" id="planner-picker-close" class="ef-close-btn">✕</button>
+            <button type="button" id="planner-picker-close" class="ef-close-btn" aria-label="Close">✕</button>
             <h3 id="planner-picker-title">Add a meal</h3>
           </div>
-          <input id="planner-search" type="text" placeholder="Search recipes..." class="planner-picker-search" />
+          <input id="planner-search" name="search" type="search" aria-label="Search recipes" placeholder="Search recipes…" class="planner-picker-search" autocomplete="off" enterkeyhint="search" />
           <div id="planner-recipe-list" class="planner-recipe-list"></div>
         </div>
       </div>`;
@@ -163,7 +165,7 @@ export async function renderPlannerView(container: HTMLElement, callbacks: Plann
       container.innerHTML = `
         <section class="sl-picker">
           <div class="sl-picker-header">
-            <button id="ps-close" type="button">✕</button>
+            <button id="ps-close" type="button" aria-label="Close">✕</button>
             <h2>Add to shopping list</h2>
           </div>
           <p class="sl-pick-subtitle">Nothing planned yet this week. Add some meals first.</p>
@@ -175,7 +177,7 @@ export async function renderPlannerView(container: HTMLElement, callbacks: Plann
     let html = `
       <section class="sl-picker">
         <div class="sl-picker-header">
-          <button id="ps-close" type="button">✕</button>
+          <button id="ps-close" type="button" aria-label="Close">✕</button>
           <h2>Add planned meals</h2>
         </div>
         <p class="sl-pick-subtitle" id="ps-count"></p>`;
@@ -247,6 +249,7 @@ export async function renderPlannerView(container: HTMLElement, callbacks: Plann
 
   function attachListeners() {
     let activeDate = '';
+    let closePicker: (() => void) | null = null;
     let activeMeal: MealPlanEntry['meal'] = 'dinner';
     const picker = container.querySelector<HTMLElement>('#planner-picker')!;
     const searchInput = container.querySelector<HTMLInputElement>('#planner-search')!;
@@ -271,7 +274,7 @@ export async function renderPlannerView(container: HTMLElement, callbacks: Plann
       listEl.innerHTML = matches.map((r: RecipeRecord) => {
         const url = getPhotoUrl(r.photo_path);
         const thumb = url
-          ? `<img class="pl-pick-thumb" src="${url}" alt="" loading="lazy" />`
+          ? `<img class="pl-pick-thumb" src="${url}" alt="" width="40" height="40" loading="lazy" />`
           : `<span class="pl-pick-thumb pl-slot-thumb-ph">${getPlaceholderEmoji(r.filter_categories)}</span>`;
         return `<button class="planner-pick-row" data-id="${r.id}" data-name="${escapeAttr(r.name)}" type="button">
           ${thumb}
@@ -287,7 +290,7 @@ export async function renderPlannerView(container: HTMLElement, callbacks: Plann
             recipeName: row.dataset.name!,
             meal: activeMeal,
           });
-          picker.classList.add('hidden');
+          closePicker?.();
           render();
         });
       });
@@ -301,8 +304,7 @@ export async function renderPlannerView(container: HTMLElement, callbacks: Plann
         titleEl.textContent = `Add ${MEAL_LABELS[activeMeal]}`;
         searchInput.value = '';
         renderPickerList();
-        picker.classList.remove('hidden');
-        setTimeout(() => searchInput.focus(), 50);
+        closePicker = showOverlay(picker, { focus: searchInput });
       });
     });
 
@@ -310,10 +312,17 @@ export async function renderPlannerView(container: HTMLElement, callbacks: Plann
 
     // Remove a planned meal
     container.querySelectorAll<HTMLButtonElement>('.planner-meal-remove').forEach(btn => {
-      btn.addEventListener('click', (e) => {
+      btn.addEventListener('click', async (e) => {
         e.stopPropagation();
+        const before = getMealPlan();
         removeFromMealPlan(btn.dataset.date!, Number(btn.dataset.idx));
         render();
+        const keep = await showUndoToast('Meal removed');
+        if (!keep) {
+          saveMealPlan(before);
+          // Only redraw if the planner is still on screen.
+          if (container.querySelector('.planner-view-content')) render();
+        }
       });
     });
 
@@ -329,13 +338,7 @@ export async function renderPlannerView(container: HTMLElement, callbacks: Plann
 
     container.querySelector<HTMLButtonElement>('#planner-shop')!.addEventListener('click', renderShopReview);
 
-    container.querySelector<HTMLButtonElement>('#planner-picker-close')!.addEventListener('click', () => {
-      picker.classList.add('hidden');
-    });
-    // Tap backdrop to close
-    picker.addEventListener('click', (e) => {
-      if (e.target === picker) picker.classList.add('hidden');
-    });
+    container.querySelector<HTMLButtonElement>('#planner-picker-close')!.addEventListener('click', () => closePicker?.());
   }
 }
 

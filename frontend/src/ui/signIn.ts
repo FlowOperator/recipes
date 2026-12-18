@@ -7,11 +7,11 @@ import { signIn } from '../lib/auth';
 export function renderSignIn(container: HTMLElement, onSuccess: () => void): void {
   container.innerHTML = `
     <section class="signin">
-      <h1>Nick's Picks</h1>
+      <h1 translate="no">Nick’s Picks</h1>
       <p class="signin-subtitle">Sign in to view your recipes</p>
       <form id="signin-form" novalidate>
         <label for="signin-email">Email</label>
-        <input id="signin-email" name="email" type="email" autocomplete="username" required />
+        <input id="signin-email" name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" required />
 
         <label for="signin-password">Password</label>
         <input id="signin-password" name="password" type="password" autocomplete="current-password" required />
@@ -34,7 +34,7 @@ export function renderSignIn(container: HTMLElement, onSuccess: () => void): voi
     const password = (form.elements.namedItem('password') as HTMLInputElement).value;
 
     submitButton.disabled = true;
-    submitButton.textContent = 'Signing in...';
+    submitButton.textContent = 'Signing in…';
 
     const result = await signIn(email, password);
 

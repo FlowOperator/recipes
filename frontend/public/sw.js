@@ -1,4 +1,4 @@
-const CACHE_NAME = 'recipe-site-v7';
+const CACHE_NAME = 'recipe-site-v8';
 const SCOPE = self.registration.scope; // e.g. https://host/recipes/
 const NAV_TIMEOUT_MS = 3500;
 

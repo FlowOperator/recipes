@@ -24,10 +24,10 @@ export function renderAddToShoppingList(
   container.innerHTML = `
     <section class="sl-picker">
       <div class="sl-picker-header">
-        <button id="sl-pick-close" type="button">✕</button>
+        <button id="sl-pick-close" type="button" aria-label="Close">✕</button>
         <h2>Add to shopping list</h2>
       </div>
-      <p class="sl-pick-subtitle">Select ingredients (${recipe.ingredients.length} selected)</p>
+      <p class="sl-pick-subtitle" aria-live="polite">Select ingredients (${recipe.ingredients.length} selected)</p>
       <div class="sl-pick-list">${ingredientItems}</div>
       <div class="sl-pick-actions">
         <button id="sl-pick-none" type="button" class="btn-secondary">Unselect all</button>

@@ -1,13 +1,31 @@
 {
-  "name": "Nick's Picks",
-  "short_name": "Nick's Picks",
+  "name": "Nick’s Picks",
+  "short_name": "Nick’s Picks",
   "description": "Personal recipe collection",
   "start_url": "/recipes/",
   "scope": "/recipes/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#c0613a",
+  "background_color": "#fbf4ed",
+  "theme_color": "#fbf4ed",
   "icons": [
+    {
+      "src": "/recipes/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/recipes/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/recipes/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
     {
       "src": "/recipes/favicon.svg",
       "sizes": "any",
